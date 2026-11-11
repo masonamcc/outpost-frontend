@@ -50,18 +50,22 @@
   }
 }
 
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
 }
 
 #root {
-  width: 100%;
-  max-width: 100%;
-  padding-inline: 2rem;
+  width: 100vw;
+  max-width: 100vw;
+  /*padding-inline: 2rem;*/
   margin: 0 auto;
   text-align: center;
   /*border-inline: 1px solid var(--border);*/
-  min-height: 100svh;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;

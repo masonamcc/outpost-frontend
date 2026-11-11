@@ -4,3 +4,21 @@
     justify-content: space-between;
     width: 100%;
 }
+
+.navbar > :nth-child(2) {
+    gap: 1rem
+}
+
+.navbar > :nth-child(2) > * {
+    background: rgba(255,255,255,.1);
+    border-radius: .25rem;
+    padding: .5rem;
+    text-align: center;
+}
+
+.navbar > :nth-child(2) > *:hover {
+    background: rgba(255,255,255,.2);
+    border-radius: .25rem;
+    padding: .5rem;
+    text-align: center;
+}

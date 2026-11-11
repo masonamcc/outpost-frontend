@@ -1,5 +1,18 @@
+.fullheight {
+    height: 100%;
+}
+
+.fullwidth {
+    width: 100%
+}
+
 .flex {
     display: flex;
+}
+
+.flex-column {
+    display: flex;
+    flex-direction: column;
 }
 
 .flex-vertical {
@@ -9,4 +22,48 @@
 
 .pl-1-children > * {
     padding-left: 1rem
+}
+
+.server-stats-div {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem
+}
+
+.server-stats-div > * {
+    background: rgba(255,255,255,.1);
+    padding-inline: 1rem;
+    border-radius: .25rem;
+    flex: 1;
+    width: 100%
+}
+
+.px-1 {
+    padding-inline: 1rem;
+}
+
+.panel {
+    padding: .5rem;
+    border-radius: .5rem;
+    background: rgba(0,0,0,.3)
+}
+
+.grid {
+    display: grid;
+}
+
+.has-3-col {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.has-4-col {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.has-5-col {
+    grid-template-columns: repeat(5, 1fr);
+}
+
+.gap-1 {
+    gap: 1rem
 }
