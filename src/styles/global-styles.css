@@ -667,3 +667,544 @@ button.active-tab {
 .workspace .stat-grid {
     grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
 }
+
+/* ---------- Home layout ---------- */
+
+.home-overview {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+/* ==========================================================================
+   Short, wide displays (e.g. a 1200x400 rack screen)
+   Everything fits on one screen with no scrolling:
+   [ host + stats 2x2 ] [ tiles, sized to fill the height ] [ terminal ]
+   ========================================================================== */
+
+@media (max-height: 520px) and (min-width: 900px) {
+    .app-shell:has(.workspace) {
+        height: 100vh;
+        overflow: hidden;
+    }
+
+    .workspace {
+        grid-template-columns: minmax(0, 1fr) minmax(240px, 26%);
+        gap: 0.6rem;
+        padding: 0.6rem;
+    }
+
+    .workspace .page {
+        gap: 0.6rem;
+    }
+
+    /* Home: overview column + tiles column, filling the full height. */
+    .home-page {
+        display: grid;
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 2fr);
+        height: 100%;
+        min-height: 0;
+    }
+
+    .home-overview {
+        gap: 0.5rem;
+        min-height: 0;
+    }
+
+    .home-page .page-header {
+        flex-wrap: nowrap;
+        align-items: center;
+    }
+
+    .home-page .eyebrow {
+        margin-bottom: 0.1rem;
+        font-size: 0.65rem;
+    }
+
+    .home-page h1 {
+        font-size: 1.05rem;
+    }
+
+    .home-page .status-badge {
+        padding: 0.2rem 0.55rem;
+        font-size: 0.7rem;
+    }
+
+    .home-page .alert {
+        padding: 0.4rem 0.6rem;
+        font-size: 0.75rem;
+    }
+
+    /* Stats: 2x2, sharing whatever height is left. */
+    .home-page .stat-grid,
+    .workspace .home-page .stat-grid {
+        flex: 1;
+        min-height: 0;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-auto-rows: minmax(0, 1fr);
+        gap: 0.5rem;
+    }
+
+    .home-page .stat-card {
+        justify-content: center;
+        gap: 0.35rem;
+        padding: 0.55rem 0.7rem;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .home-page .stat-label {
+        font-size: 0.65rem;
+    }
+
+    .home-page .stat-value {
+        font-size: 1.25rem;
+    }
+
+    .home-page .stat-value .stat-unit {
+        font-size: 0.7rem;
+    }
+
+    .home-page .stat-detail {
+        font-size: 0.7rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .home-page .meter {
+        height: 0.3rem;
+    }
+
+    /* Tiles: the grid stretches its rows to fill the card. */
+    .home-actions {
+        min-height: 0;
+        padding: 0.6rem;
+        gap: 0.5rem;
+    }
+
+    .home-actions .breadcrumb-bar {
+        gap: 0.5rem;
+    }
+
+    .home-actions .home-grid {
+        flex: 1;
+        min-height: 0;
+        grid-auto-rows: unset;
+        grid-template-rows: repeat(3, minmax(0, 1fr));
+        gap: 0.4rem;
+    }
+
+    .home-grid > button,
+    .home-grid > .home-tile {
+        min-height: 0;
+        padding: 0.5rem 0.6rem;
+    }
+
+    .home-grid > * label {
+        font-size: 0.7rem;
+    }
+
+    /* Mount screen: tighter text so it fits in the same space. */
+    .home-actions > .flex-column {
+        gap: 0.5rem;
+        font-size: 0.8rem;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .home-actions select {
+        padding: 0.35rem 0.5rem;
+    }
+
+    /* Slimmer navbar and terminal. */
+    .navbar-inner {
+        padding: 0.35rem 0.75rem;
+        gap: 1rem;
+    }
+
+    .navbar-brand {
+        font-size: 0.85rem;
+    }
+
+    .navbar-brand svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    .nav-link {
+        padding: 0.25rem 0.65rem;
+        font-size: 0.85rem;
+    }
+
+    .navbar-actions button {
+        padding: 0.3rem 0.65rem;
+        font-size: 0.8rem;
+    }
+
+    .avatar {
+        width: 1.5rem;
+        height: 1.5rem;
+        font-size: 0.7rem;
+    }
+
+    .terminal-header {
+        padding: 0.3rem 0.5rem 0.3rem 0.75rem;
+    }
+
+    .terminalOutput {
+        padding: 0.5rem 0.75rem;
+        font-size: 11px;
+    }
+}
+
+/* ==========================================================================
+   QUICK tile: bright, always-moving aurora + rolling color waves.
+   Tapping it expands it to fullscreen (.quick-overlay).
+   Only transform/opacity/filter are animated inside, so the browser can run
+   the motion on the GPU without repainting every frame.
+   ========================================================================== */
+
+.home-grid > .quick-tile,
+.quick-overlay {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    border-color: rgba(232, 121, 249, 0.55);
+    background: linear-gradient(135deg, #5b21b6 0%, #312e81 45%, #0e7490 100%);
+    box-shadow:
+        0 0 28px -4px rgba(217, 70, 239, 0.65),
+        0 0 60px -12px rgba(34, 211, 238, 0.5);
+}
+
+.home-grid > .quick-tile {
+    cursor: pointer;
+    transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+}
+
+.home-grid > .quick-tile:hover {
+    transform: scale(1.01);
+    box-shadow:
+        0 0 36px -2px rgba(217, 70, 239, 0.8),
+        0 0 70px -10px rgba(34, 211, 238, 0.6);
+}
+
+.home-grid > .quick-tile:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+/* While the fullscreen copy is showing, the tile itself steps aside. */
+.home-grid > .quick-tile.is-lifted {
+    visibility: hidden;
+}
+
+.quick-tile > label {
+    position: relative;
+    z-index: 2;
+    color: #fff;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
+}
+
+/* Everything behind the label. The whole palette slowly cycles hue. */
+.quick-fx {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    animation: quick-hue 18s linear infinite;
+    will-change: filter;
+}
+
+@keyframes quick-hue {
+    from { filter: hue-rotate(0deg) saturate(1.6) brightness(1.15); }
+    to   { filter: hue-rotate(360deg) saturate(1.6) brightness(1.15); }
+}
+
+/* ---------- Aurora blobs ---------- */
+
+.quick-aurora {
+    position: absolute;
+    inset: -25%;
+}
+
+.quick-blob {
+    position: absolute;
+    width: 70%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    mix-blend-mode: screen;
+    will-change: transform;
+}
+
+.quick-blob-1 {
+    top: 0;
+    left: 0;
+    background: radial-gradient(circle, rgba(217, 70, 239, 1) 0%, rgba(217, 70, 239, 0) 65%);
+    animation: quick-drift-1 13s ease-in-out infinite alternate;
+}
+
+.quick-blob-2 {
+    top: 5%;
+    right: 0;
+    background: radial-gradient(circle, rgba(34, 211, 238, 1) 0%, rgba(34, 211, 238, 0) 65%);
+    animation: quick-drift-2 11s ease-in-out infinite alternate;
+}
+
+.quick-blob-3 {
+    bottom: 0;
+    left: 15%;
+    background: radial-gradient(circle, rgba(251, 113, 133, 1) 0%, rgba(251, 113, 133, 0) 65%);
+    animation: quick-drift-3 15s ease-in-out infinite alternate;
+}
+
+.quick-blob-4 {
+    top: 30%;
+    left: 35%;
+    width: 55%;
+    background: radial-gradient(circle, rgba(99, 102, 241, 1) 0%, rgba(99, 102, 241, 0) 65%);
+    animation: quick-drift-4 9s ease-in-out infinite alternate;
+}
+
+.quick-blob-5 {
+    bottom: 5%;
+    right: 10%;
+    width: 45%;
+    background: radial-gradient(circle, rgba(52, 211, 153, 0.9) 0%, rgba(52, 211, 153, 0) 65%);
+    animation: quick-drift-5 12s ease-in-out infinite alternate;
+}
+
+@keyframes quick-drift-1 {
+    0%   { transform: translate(0, 0) scale(1); }
+    50%  { transform: translate(35%, 20%) scale(1.25); }
+    100% { transform: translate(10%, 40%) scale(0.9); }
+}
+
+@keyframes quick-drift-2 {
+    0%   { transform: translate(0, 0) scale(1.1); }
+    50%  { transform: translate(-30%, 30%) scale(0.85); }
+    100% { transform: translate(-15%, -10%) scale(1.3); }
+}
+
+@keyframes quick-drift-3 {
+    0%   { transform: translate(0, 0) scale(0.95); }
+    50%  { transform: translate(30%, -35%) scale(1.2); }
+    100% { transform: translate(-20%, -15%) scale(1); }
+}
+
+@keyframes quick-drift-4 {
+    0%   { transform: translate(0, 0) scale(1); }
+    50%  { transform: translate(-25%, -20%) scale(1.35); }
+    100% { transform: translate(20%, 15%) scale(0.8); }
+}
+
+@keyframes quick-drift-5 {
+    0%   { transform: translate(0, 0) scale(0.9); }
+    50%  { transform: translate(-35%, -25%) scale(1.3); }
+    100% { transform: translate(-10%, 10%) scale(1.05); }
+}
+
+/* ---------- Rolling waves ---------- */
+
+/* Outer layer bobs up and down; the SVG inside slides sideways. */
+.quick-wave-bob {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    will-change: transform;
+}
+
+.quick-wave {
+    display: block;
+    width: 200%;
+    height: 100%;
+    will-change: transform;
+    animation: quick-wave-slide 10s linear infinite;
+}
+
+@keyframes quick-wave-slide {
+    from { transform: translateX(0); }
+    to   { transform: translateX(-50%); }
+}
+
+@keyframes quick-wave-bob {
+    from { transform: translateY(6%); }
+    to   { transform: translateY(-8%); }
+}
+
+.quick-wave-1 {
+    height: 62%;
+    opacity: 0.6;
+    animation: quick-wave-bob 5s ease-in-out infinite alternate;
+}
+
+.quick-wave-1 .quick-wave {
+    animation-duration: 14s;
+}
+
+.quick-wave-2 {
+    height: 48%;
+    opacity: 0.65;
+    animation: quick-wave-bob 4s ease-in-out -2s infinite alternate;
+}
+
+.quick-wave-2 .quick-wave {
+    animation-duration: 9s;
+    animation-direction: reverse;
+}
+
+.quick-wave-3 {
+    height: 34%;
+    opacity: 0.75;
+    animation: quick-wave-bob 3.5s ease-in-out -1s infinite alternate;
+}
+
+.quick-wave-3 .quick-wave {
+    animation-duration: 6s;
+}
+
+/* Glassy highlight on top and a light shade at the bottom for the label. */
+.quick-sheen {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 35%),
+        linear-gradient(0deg, rgba(8, 6, 20, 0.3) 0%, rgba(8, 6, 20, 0) 35%);
+}
+
+/* ---------- Fullscreen view ---------- */
+
+/* Starts at the tile's exact position/size (inline style), then grows to the
+   whole screen. Keep the 550ms in sync with QUICK_EXPAND_MS in home.jsx. */
+.quick-overlay {
+    position: fixed;
+    z-index: 1500;
+    border: 1px solid rgba(232, 121, 249, 0.55);
+    border-radius: var(--radius-sm);
+    transition:
+        top 550ms cubic-bezier(0.65, 0, 0.35, 1),
+        left 550ms cubic-bezier(0.65, 0, 0.35, 1),
+        width 550ms cubic-bezier(0.65, 0, 0.35, 1),
+        height 550ms cubic-bezier(0.65, 0, 0.35, 1),
+        border-radius 550ms cubic-bezier(0.65, 0, 0.35, 1),
+        border-color 550ms ease-in-out;
+}
+
+.quick-overlay.is-open {
+    border-radius: 0;
+    border-color: transparent;
+}
+
+/* Same spot and style as the tile's label; fades out as the view grows. */
+.quick-overlay-label {
+    position: absolute;
+    left: 0.75rem;
+    bottom: 0.75rem;
+    z-index: 2;
+    opacity: 1;
+    transition: opacity 250ms ease-in-out;
+    pointer-events: none;
+}
+
+.quick-overlay-label label {
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    line-height: 1.2;
+    text-transform: uppercase;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
+}
+
+.quick-overlay.is-open .quick-overlay-label {
+    opacity: 0;
+}
+
+/* Match the compact tile label on short wide screens. */
+@media (max-height: 520px) and (min-width: 900px) {
+    .quick-overlay-label {
+        left: 0.6rem;
+        bottom: 0.5rem;
+    }
+
+    .quick-overlay-label label {
+        font-size: 0.7rem;
+    }
+}
+
+.quick-overlay-content {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 5rem;
+    pointer-events: none;
+}
+
+/* The question and the close button fade in once the screen is filled,
+   and fade out quickly before it shrinks. */
+.quick-prompt,
+.quick-overlay .quick-close {
+    opacity: 0;
+    transition: opacity 200ms ease-in-out, transform 200ms ease-in-out;
+}
+
+.quick-prompt {
+    margin: 0;
+    color: #fff;
+    font-size: clamp(1.6rem, 5vw, 4rem);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.5px;
+    text-align: center;
+    text-shadow: 0 2px 24px rgba(10, 5, 30, 0.45);
+    transform: translateY(14px);
+}
+
+.quick-overlay.is-open .quick-prompt,
+.quick-overlay.is-open .quick-close {
+    opacity: 1;
+    transform: none;
+    transition:
+        opacity 400ms ease-in-out 350ms,
+        transform 500ms cubic-bezier(0.65, 0, 0.35, 1) 300ms;
+}
+
+/* Circled X, bottom-right corner of the screen. */
+.quick-overlay .quick-close {
+    position: absolute;
+    right: clamp(1rem, 3vw, 2rem);
+    bottom: clamp(1rem, 3vw, 2rem);
+    z-index: 3;
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border: 2px solid rgba(255, 255, 255, 0.9);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(8px);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(10, 5, 30, 0.3);
+    transform: scale(0.6);
+}
+
+.quick-overlay .quick-close:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+.quick-overlay .quick-close:active {
+    background: rgba(255, 255, 255, 0.4);
+}
+
+/* People who ask their OS for less motion still get movement, just slower. */
+@media (prefers-reduced-motion: reduce) {
+    .quick-fx,
+    .quick-blob,
+    .quick-wave,
+    .quick-wave-bob {
+        animation-duration: 60s !important;
+    }
+}
