@@ -1,1 +1,5 @@
 node_modules/
+
+# Docker push scripts (private, push to Docker Hub)
+build.cjs
+build-prod.cjs.js

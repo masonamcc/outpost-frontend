@@ -1,8 +1,8 @@
-# nomad-backend/Dockerfile
+# outpost-backend/Dockerfile
 FROM node:20
 WORKDIR /app
 COPY package*.json ./
 RUN npm install
 COPY . .
-EXPOSE 2749
+EXPOSE 4456
 CMD ["node", "index.js"]

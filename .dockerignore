@@ -1,0 +1,6 @@
+node_modules
+.git
+.env
+.idea
+build.cjs
+build-prod.cjs.js
