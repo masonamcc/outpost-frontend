@@ -1,12 +1,24 @@
+import {apiFetch} from './api.js'
 import config from '../../config.json'
 
-export async function addAServer() {
-    console.log('Testing addAServer')
-    const response = await executeOnTerminal("test", config.hostIP)
+export async function addAServer(serverName, ipAddress) {
+    const server = {
+        name: serverName,
+        ipAddress: ipAddress
+    }
+    const response = await executeOnTerminal("test", config.hostIp)
     const terminalText = await response.text()
     if (response) {
-        console.log(response)
+        console.log(response, server)
         return terminalText
+    }
+}
+
+export async function pingServer(serverIpToPing) {
+    console.log('Pinging server: ', serverIpToPing)
+    const response = await executeOnTerminal("ping", serverIpToPing)
+    if (response) {
+        return response
     }
 }
 
@@ -14,9 +26,26 @@ function stripCR(command) {
     return typeof command === 'string' ? command.replace(/\r/g, '') : command
 }
 
-export async function executeOnTerminal(operation, ip) {
+// Wraps a value in single quotes for the shell, so spaces and quotes in
+// IPs, usernames, passwords and commands can't break the command line.
+function shellQuote(value) {
+    return `'${String(value ?? '').replace(/'/g, `'\\''`)}'`
+}
+
+export async function executeOnTerminal(operation, input) {
+
+    const custom = `${input}`
+
+    // input: { user, password, ipAddress, command }. With no command it just
+    // checks the login works. The password goes in through SSHPASS (sshpass -e).
+    const ssh = `SSHPASS=${shellQuote(input?.password)} sshpass -e ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 ${shellQuote(`${input?.user}@${input?.ipAddress}`)} ${shellQuote(input?.command || 'echo "Connected to $(hostname) as $(whoami)"')}`
+
+    const ping = `
+    ping -c 4 ${shellQuote(input)}
+    `
 
     const fetchHostIp = `
+    whoami
     hostname -I
     `
 
@@ -35,8 +64,6 @@ export async function executeOnTerminal(operation, ip) {
     const dockerPsA = `${homeNav} && echo "Showing Docker Containers . . ." && docker ps -a && echo "Finished"`
 
     const reboot = 'reboot now'
-
-    const ping = 'ping -c 4 www.google.com'
 
     const dockerWelcome = '' +
         'echo "Welcome to the Docker Terminal. Here, you can manage your docker containers and browse docker images. Below is a list of each button function." && echo && echo "Containers: Lists all docker containers"'
@@ -69,11 +96,13 @@ export async function executeOnTerminal(operation, ip) {
     `
 
     const commands = {
+        custom,
+        ssh,
+        ping,
         fetchHostIp,
         test,
         dockerPsA,
         reboot,
-        ping,
         fetchIP,
         dockerWelcome,
         chmodUpdateRackie,
@@ -83,9 +112,8 @@ export async function executeOnTerminal(operation, ip) {
         serverStatus
     }
 
-    return await fetch(`http://${config.hostIP}:${config.backendPort}/run`, {
+    return await apiFetch('/run', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
             command: stripCR(commands[operation] ?? operation)
         }),

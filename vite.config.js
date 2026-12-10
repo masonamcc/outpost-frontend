@@ -1,6 +1,20 @@
 import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import babel from '@rolldown/plugin-babel'
 import { defineConfig } from 'vite'
+import process from 'node:process'
+import config from './config.json' with { type: 'json' }
+
+// Where /api is forwarded during `npm run dev` / `vite preview`.
+// Defaults to the backend on your server (config.json); override with
+// OUTPOST_BACKEND=http://localhost:4456 to use a locally running backend.
+const backendTarget = process.env.OUTPOST_BACKEND || `http://${config.hostIp}:${config.backendPort}`
+
+const apiProxy = {
+  '/api': {
+    target: backendTarget,
+    rewrite: (path) => path.replace(/^\/api/, ''),
+  },
+}
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -12,5 +26,9 @@ export default defineConfig({
     port: 4455,
     host: true,
     strictPort: true,
-  }
+    proxy: apiProxy,
+  },
+  preview: {
+    proxy: apiProxy,
+  },
 })

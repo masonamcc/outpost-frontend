@@ -1,90 +1,189 @@
-import {useState, StrictMode, useEffect} from 'react'
-import { createRoot } from 'react-dom/client'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import {useState, useEffect, useRef} from 'react'
 import './styles/navbar-styles.css'
 import './styles/global-styles.css'
 import Home from "./pages/home.jsx";
-import {BrowserRouter, Link, Route, Routes, useParams} from "react-router";
+import {Route, Routes} from "react-router";
 import Settings from "./pages/settings.jsx";
 import Servers from "./pages/servers.jsx";
 import Navbar from "./constants/navbar.jsx";
 import {executeOnTerminal} from "./scripts/server-scripts.js";
+import Login from "./pages/login.jsx";
+import {getCurrentUser, signOut, SIGNED_OUT_EVENT} from "./scripts/api.js";
+import {load} from "./scripts/database-scripts.js";
 
 function App() {
 
-  const [count, setCount] = useState(0)
-  const [hostIP, setHostIP] = useState('')
+  // undefined = still checking the saved session, null = signed out
+  const [user, setUser] = useState(undefined)
 
-  const [serverStatus, setServerStatus] = useState(null)
+  useEffect(() => {
+    getCurrentUser()
+      .then(setUser)
+      .catch(() => setUser(null))
 
-  async function fetchServerStatus() {
-    try {
-      const response = await executeOnTerminal('serverStatus')
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    const handleSignedOut = () => setUser(null)
+    window.addEventListener(SIGNED_OUT_EVENT, handleSignedOut)
+    return () => window.removeEventListener(SIGNED_OUT_EVENT, handleSignedOut)
+  }, []);
 
-      const reader = response.body.getReader()
-      const decoder = new TextDecoder()
-      let fullOutput = ''
+  if (user === undefined) return null
+  if (user === null) return <Login onSignedIn={setUser}/>
 
-      while (true) {
-        const {done, value} = await reader.read()
-        if (done) break
-        fullOutput += decoder.decode(value)
-      }
+  return <Dashboard user={user}/>
+}
 
-      const lines = fullOutput.split('\n')
-      const get = (key) => {
-        const line = lines.find(l => l.startsWith(`${key}=`))
-        return line ? line.split('=')[1]?.trim() : null
-      }
+// Reads the whole streamed /run response as text.
+async function readOutput(response) {
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return response.text()
+}
 
-      setServerStatus({
-        online: true,
-        cpu: get('STATUS_CPU'),
-        memUsed: get('STATUS_MEM_USED'),
-        memTotal: get('STATUS_MEM_TOTAL'),
-        diskPct: get('STATUS_DISK_PCT'),
-        containersRunning: get('STATUS_CONTAINERS_RUNNING'),
-        containersTotal: get('STATUS_CONTAINERS_TOTAL'),
-      })
-    } catch (e) {
-      console.error('fetchServerStatus error', e)
-      setServerStatus({online: false})
-    }
+async function fetchServerStatus() {
+  const output = await readOutput(await executeOnTerminal('serverStatus'))
+
+  const lines = output.split('\n')
+  const get = (key) => {
+    const line = lines.find(l => l.startsWith(`${key}=`))
+    return line ? line.split('=')[1]?.trim() : null
   }
 
-  const callFetchHostIp = async function() {
-    console.log("Fetching the host's Ip Address")
-    const call = await executeOnTerminal('fetchHostIp')
-    const response = await call.text()
-    if (response) {
-      const ip = Array.from(response.split(' '))
-      setHostIP(ip[0])
+  return {
+    online: true,
+    cpu: get('STATUS_CPU'),
+    memUsed: get('STATUS_MEM_USED'),
+    memTotal: get('STATUS_MEM_TOTAL'),
+    diskPct: get('STATUS_DISK_PCT'),
+    containersRunning: get('STATUS_CONTAINERS_RUNNING'),
+    containersTotal: get('STATUS_CONTAINERS_TOTAL'),
+  }
+}
+
+// `whoami` then `hostname -I`: the user the backend runs commands as, and
+// the host's addresses (the first is the LAN one).
+async function fetchHostInfo() {
+  const output = await readOutput(await executeOnTerminal('fetchHostIp'))
+  const lines = output.split('\n')
+  return {
+    output,
+    user: (lines[0] || '').trim(),
+    ip: (lines[1] || '').trim().split(/\s+/)[0] || '',
+  }
+}
+
+function Dashboard({user}) {
+
+  const terminalRef = useRef(null)
+
+  const [hostIp, setHostIp] = useState('')
+  const [userHostname, setUserHostname] = useState('')
+  const [serverStatus, setServerStatus] = useState(null) // null = loading
+  const [refreshing, setRefreshing] = useState(false)
+  // Terminal entries: { id, text }. Each command gets its own entry, so output
+  // from commands running at the same time never gets mixed together.
+  const [terminalOutput, setTerminalOutput] = useState([])
+  const nextTerminalId = useRef(0)
+
+  function appendTerminal(text) {
+    const id = nextTerminalId.current++
+    setTerminalOutput(prev => [...prev, {id, text}])
+    return id
+  }
+  const [components, setComponents] = useState([])
+
+  function loadAll() {
+    const status = fetchServerStatus()
+      .then(setServerStatus)
+      .catch(e => {
+        console.error('fetchServerStatus error', e)
+        setServerStatus({online: false})
+      })
+
+    const host = fetchHostInfo()
+      .then(({output, user, ip}) => {
+        appendTerminal(output)
+        setHostIp(ip)
+        setUserHostname(`${user}@${ip}`)
+      })
+      .catch(e => console.error('fetchHostInfo error', e))
+
+    return Promise.all([status, host])
+  }
+
+  function refresh() {
+    setRefreshing(true)
+    loadAll().finally(() => setRefreshing(false))
+  }
+
+  // Streams a /run response into the terminal panel as a new entry, and
+  // returns the full output once the command finishes.
+  async function handleTerminalOutput(response) {
+    if (!response?.ok) {
+      const message = `[request failed: HTTP ${response?.status ?? 'no response'}]`
+      appendTerminal(message)
+      return message
     }
+
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let fullOutput = ''
+
+    const id = appendTerminal('')
+
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      const chunk = decoder.decode(value, { stream: true })
+      fullOutput += chunk
+      setTerminalOutput(prev => prev.map(entry => entry.id === id ? {...entry, text: entry.text + chunk} : entry))
+    }
+
+    return fullOutput
   }
 
   useEffect(() => {
-    fetchServerStatus()
-    callFetchHostIp()
+    loadAll()
+    load('components', [])
+      .then(setComponents)
+      .catch(err => {
+        console.error(err)
+        appendTerminal('Could not load saved servers.')
+      })
   }, []);
 
-  return (
-    <div className={'flex-column'} style={{width: "100%", height: "100vh", padding: "1rem"}}>
-      <div>
-        <Navbar/>
-      </div>
+  // Keep the terminal scrolled to the newest output.
+  useEffect(() => {
+    terminalRef.current?.scrollTo(0, terminalRef.current.scrollHeight)
+  }, [terminalOutput])
 
-      {/*Screens*/}
-      <section className={'flex-column'} style={{flex: 1}}>
-        <Routes>
-          <Route path="/" element={<Home serverStatus={serverStatus} hostIP={hostIP}/>} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/servers" element={<Servers />} />
-        </Routes>
-      </section>
+  const shared = {components, setComponents, handleTerminalOutput, appendTerminal}
+
+  return (
+    <div className={'app-shell'}>
+      <Navbar user={user} onSignOut={signOut} onRefresh={refresh} refreshing={refreshing}/>
+
+      <main className={'workspace'}>
+        {/*Screens*/}
+        <div className={'workspace-main'}>
+          <Routes>
+            <Route path="/" element={<Home serverStatus={serverStatus} hostIp={hostIp} {...shared}/>} />
+            <Route path="/settings" element={<Settings user={user} onSignOut={signOut} appendTerminal={appendTerminal}/>} />
+            <Route path="/servers" element={<Servers hostIp={hostIp} {...shared}/>} />
+          </Routes>
+        </div>
+
+        {/*Terminal*/}
+        <aside className={'card terminal-panel'}>
+          <div className={'terminal-header'}>
+            <span className={'userHostName'}>{userHostname || 'terminal'}</span>
+            <button className={'btn-ghost button-small'} onClick={() => setTerminalOutput([])}>Clear</button>
+          </div>
+          <div ref={terminalRef} className={'terminalOutput'}>
+            {terminalOutput.map(entry => (
+              <pre key={entry.id}>{entry.text}</pre>
+            ))}
+          </div>
+        </aside>
+      </main>
     </div>
   )
 }
