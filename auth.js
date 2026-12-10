@@ -22,7 +22,10 @@ const express = require('express');
 
 const scrypt = promisify(crypto.scrypt);
 
-const DATA_DIR = process.env.OUTPOST_DATA_DIR || '/opt/outpost/data';
+// In Docker: /opt/outpost/data (the installer mounts it). Run directly (dev):
+// ./data next to this file, so dev never shares prod's accounts or database.
+const DATA_DIR = process.env.OUTPOST_DATA_DIR
+    || (fs.existsSync('/.dockerenv') ? '/opt/outpost/data' : path.join(__dirname, 'data'));
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const SECRET_FILE = path.join(DATA_DIR, 'session-secret');
 const SETUP_CODE_FILE = path.join(DATA_DIR, 'setup-code');
@@ -240,7 +243,7 @@ router.post('/register', async (req, res) => {
 
     // Wrong setup codes count toward the same lockout as wrong passwords, so
     // the code can't be guessed by brute force.
-    const ip = req.socket.remoteAddress;
+    const ip = req.ip; // real client IP when behind the nginx proxy (see TRUST_PROXY)
     if (isRateLimited(ip)) {
         return res.status(429).json({ error: 'Too many failed attempts. Try again in a few minutes.' });
     }
@@ -273,7 +276,7 @@ router.post('/register', async (req, res) => {
 });
 
 router.post('/login', async (req, res) => {
-    const ip = req.socket.remoteAddress;
+    const ip = req.ip; // real client IP when behind the nginx proxy (see TRUST_PROXY)
     if (isRateLimited(ip)) {
         return res.status(429).json({ error: 'Too many failed sign-in attempts. Try again in a few minutes.' });
     }
@@ -301,4 +304,4 @@ router.get('/me', requireAuth, (req, res) => {
     res.json({ username: req.user.username });
 });
 
-module.exports = { router, requireAuth };
+module.exports = { router, requireAuth, DATA_DIR };

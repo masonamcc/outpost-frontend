@@ -7,10 +7,41 @@ const {join} = require("node:path");
 const YAML = require('yaml');
 const { execSync } = require('child_process');
 const auth = require('./auth');
+const Database = require('better-sqlite3');
+
+// ---------- Persistent storage ----------
+// Lives in the same data directory as the accounts (OUTPOST_DATA_DIR, mounted
+// as a volume by the installer), so saved data survives container updates.
+const db = new Database(join(auth.DATA_DIR, 'outpost.db'));
+db.pragma('journal_mode = WAL');
+db.exec(`
+    CREATE TABLE IF NOT EXISTS kv (
+        key        TEXT PRIMARY KEY,
+        value      TEXT NOT NULL,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )
+`);
+
+const kvGet = db.prepare('SELECT value FROM kv WHERE key = ?');
+const kvSet = db.prepare(`
+    INSERT INTO kv (key, value, updated_at) VALUES (?, ?, datetime('now'))
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+`);
+const kvDel = db.prepare('DELETE FROM kv WHERE key = ?');
+const kvList = db.prepare('SELECT key, updated_at FROM kv ORDER BY key');
 
 const app = express();
 const HOST = '0.0.0.0';
 const PORT = 4456;
+
+// In Docker the backend is only reached through the frontend's nginx proxy,
+// which passes the real client IP in X-Forwarded-For. TRUST_PROXY=1 (set in the
+// installer's compose file) makes req.ip use it, so sign-in lockouts apply per
+// device instead of to everyone at once. Leave it unset when the backend is
+// reachable directly (e.g. dev), or clients could fake their IP.
+if (process.env.TRUST_PROXY) {
+    app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
+}
 
 app.use(cors({
     origin: (origin, callback) => {
@@ -142,36 +173,26 @@ app.post('/run', (req, res) => {
     });
 });
 
-app.delete('/uninstall/:app', async (req, res) => {
-    console.log('Uninstall endpoint reached')
+// ---------- Storage endpoints ----------
+// Behind sign-in like everything else except /health and /auth.
+app.get('/store', (req, res) => {
+    res.json(kvList.all());
+});
 
-    const appName = req.params.app;
+app.get('/store/:key', (req, res) => {
+    const row = kvGet.get(req.params.key);
+    if (!row) return res.status(404).json({ error: 'not found' });
+    res.json(JSON.parse(row.value));
+});
 
-    console.log('Uninstalling ', appName)
+app.put('/store/:key', (req, res) => {
+    kvSet.run(req.params.key, JSON.stringify(req.body));
+    res.json({ ok: true });
+});
 
-    const compose = YAML.parse(
-        fs.readFileSync(composePath, 'utf8')
-    );
-
-    if (!compose.services[appName]) {
-        return res.status(404).json({
-            error: 'Service not found'
-        });
-    }
-
-    try {
-        await runShell(`docker stop ${appName}; docker rm -f ${appName}`);
-    } catch (err) {
-        console.error(`Failed to remove container ${appName}:`, err.message);
-    }
-
-    delete compose.services[appName];
-
-    saveFile(compose)
-
-    res.json({
-        success: true
-    });
+app.delete('/store/:key', (req, res) => {
+    kvDel.run(req.params.key);
+    res.json({ ok: true });
 });
 
 app.get('/health', (req, res) => {

@@ -10,6 +10,7 @@
     "prod:build:windows": "node build-prod.cjs.js"
   },
   "dependencies": {
+    "better-sqlite3": "^13.2.0",
     "cors": "^2.8.6",
     "express": "^4.18.2",
     "yaml": "^2.9.0"

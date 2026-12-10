@@ -3,3 +3,6 @@ node_modules/
 # Docker push scripts (private, push to Docker Hub)
 build.cjs
 build-prod.cjs.js
+
+# Local dev data: accounts, session key, setup code, database
+data/
