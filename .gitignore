@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Docker push scripts (private, push to Docker Hub)
+build.cjs.js
+build-prod.cjs.js

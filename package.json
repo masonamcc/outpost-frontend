@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "npe:build:windows": "node build.cjs.js",
+    "prod:build:windows": "node build-prod.cjs.js"
   },
   "dependencies": {
     "react": "^19.3.1",
