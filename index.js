@@ -6,6 +6,7 @@ const {homedir} = require("node:os");
 const {join} = require("node:path");
 const YAML = require('yaml');
 const { execSync } = require('child_process');
+const auth = require('./auth');
 
 const app = express();
 const HOST = '0.0.0.0';
@@ -24,6 +25,14 @@ app.use(cors({
     }
 }));
 app.use(express.json());
+
+// Public: account setup/sign-in and the health check. Everything else
+// (including /run) requires a signed-in user.
+app.use('/auth', auth.router);
+app.use((req, res, next) => {
+    if (req.path === '/health') return next();
+    auth.requireAuth(req, res, next);
+});
 
 const userHome = execSync(
     "echo /home/$(who | awk 'NR==1{print $1}')"

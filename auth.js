@@ -1,0 +1,304 @@
+// Username/password accounts and signed session tokens.
+//
+// Data lives in OUTPOST_DATA_DIR (default /opt/outpost/data). In Docker, mount
+// that directory as a volume so accounts survive container upgrades.
+//
+// Registration is only open while no account exists, and it requires a
+// one-time setup code. The code is generated on first start, printed to the
+// log and written to <data dir>/setup-code so the installer can show it. Once
+// the owner account is created the code is deleted, and everyone must sign in.
+// Without the code, anyone on the network could claim a fresh install and get
+// access to /run (root on the host).
+//
+// Passwords are never stored: on registration they're hashed with scrypt and
+// a random salt; on sign-in the entered password is hashed the same way and
+// the hashes are compared in constant time.
+
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const { promisify } = require('node:util');
+const express = require('express');
+
+const scrypt = promisify(crypto.scrypt);
+
+const DATA_DIR = process.env.OUTPOST_DATA_DIR || '/opt/outpost/data';
+const USERS_FILE = path.join(DATA_DIR, 'users.json');
+const SECRET_FILE = path.join(DATA_DIR, 'session-secret');
+const SETUP_CODE_FILE = path.join(DATA_DIR, 'setup-code');
+
+// No 0/O or 1/I/L, so the code is easy to read off a terminal and type.
+const SETUP_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const MAX_FAILED_LOGINS = 10;
+const FAILED_LOGIN_WINDOW_MS = 15 * 60 * 1000;
+
+fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+console.log(`Auth data directory: ${DATA_DIR}`);
+
+// ---------- storage ----------
+
+function loadSecret() {
+    try {
+        return fs.readFileSync(SECRET_FILE);
+    } catch (err) {
+        if (err.code !== 'ENOENT') throw err;
+    }
+    const secret = crypto.randomBytes(32);
+    fs.writeFileSync(SECRET_FILE, secret, { mode: 0o600 });
+    return secret;
+}
+
+const SECRET = loadSecret();
+
+function loadUsers() {
+    try {
+        return JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
+    } catch (err) {
+        if (err.code === 'ENOENT') return [];
+        throw err;
+    }
+}
+
+function saveUsers(users) {
+    fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), { mode: 0o600 });
+}
+
+// ---------- one-time setup code ----------
+
+function generateSetupCode() {
+    let code = '';
+    for (let i = 0; i < 12; i++) {
+        code += SETUP_CODE_ALPHABET[crypto.randomInt(SETUP_CODE_ALPHABET.length)];
+    }
+    return code.match(/.{4}/g).join('-'); // e.g. ABCD-EFGH-JKMN
+}
+
+// Ignore case, spaces and dashes so the user can type it however they like.
+function normalizeSetupCode(code) {
+    return String(code || '').toUpperCase().replace(/[\s-]/g, '');
+}
+
+function readSetupCode() {
+    try {
+        return fs.readFileSync(SETUP_CODE_FILE, 'utf8').trim();
+    } catch (err) {
+        if (err.code === 'ENOENT') return null;
+        throw err;
+    }
+}
+
+function deleteSetupCode() {
+    fs.rmSync(SETUP_CODE_FILE, { force: true });
+}
+
+// On startup: make sure a code exists while setup is pending, and that no
+// stale code is left lying around once an account exists.
+function initSetupCode() {
+    if (loadUsers().length > 0) {
+        deleteSetupCode();
+        return;
+    }
+    let code = readSetupCode();
+    if (!code) {
+        code = generateSetupCode();
+        fs.writeFileSync(SETUP_CODE_FILE, `${code}\n`, { mode: 0o600 });
+    }
+    console.log('==================================================');
+    console.log(` Outpost setup code: ${code}`);
+    console.log(' Enter it in the browser to create your account.');
+    console.log('==================================================');
+}
+
+function setupCodeMatches(entered) {
+    const stored = readSetupCode();
+    if (!stored) return false;
+    const expected = Buffer.from(normalizeSetupCode(stored));
+    const actual = Buffer.from(normalizeSetupCode(entered));
+    return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+}
+
+// ---------- passwords ----------
+
+async function hashPassword(password) {
+    const salt = crypto.randomBytes(16);
+    const hash = await scrypt(password, salt, 64);
+    return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
+}
+
+async function verifyPassword(password, stored) {
+    const [scheme, saltHex, hashHex] = String(stored).split('$');
+    if (scheme !== 'scrypt' || !saltHex || !hashHex) return false;
+    const expected = Buffer.from(hashHex, 'hex');
+    const actual = await scrypt(password, Buffer.from(saltHex, 'hex'), expected.length);
+    return crypto.timingSafeEqual(expected, actual);
+}
+
+// Used when the username doesn't exist, so a failed login takes the same time
+// either way and doesn't reveal which usernames are valid.
+const DUMMY_HASH_PROMISE = hashPassword(crypto.randomBytes(16).toString('hex'));
+
+// ---------- tokens ----------
+
+function sign(data) {
+    return crypto.createHmac('sha256', SECRET).update(data).digest('base64url');
+}
+
+function createToken(username) {
+    const payload = Buffer.from(JSON.stringify({
+        sub: username,
+        exp: Date.now() + TOKEN_TTL_MS,
+    })).toString('base64url');
+    return `${payload}.${sign(payload)}`;
+}
+
+function verifyToken(token) {
+    const [payload, signature, extra] = String(token).split('.');
+    if (!payload || !signature || extra !== undefined) return null;
+
+    const expected = Buffer.from(sign(payload));
+    const actual = Buffer.from(signature);
+    if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return null;
+
+    let claims;
+    try {
+        claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    } catch {
+        return null;
+    }
+    if (typeof claims.exp !== 'number' || claims.exp < Date.now()) return null;
+
+    // Token is only valid while the account still exists.
+    const user = loadUsers().find(u => u.username === claims.sub);
+    return user ? { username: user.username } : null;
+}
+
+// ---------- validation / rate limiting ----------
+
+const USERNAME_RE = /^[A-Za-z0-9_.-]{3,32}$/;
+
+function validateCredentials(username, password) {
+    if (typeof username !== 'string' || !USERNAME_RE.test(username)) {
+        return 'Username must be 3-32 characters: letters, numbers, "_", "." or "-".';
+    }
+    if (typeof password !== 'string' || password.length < 8 || password.length > 256) {
+        return 'Password must be at least 8 characters.';
+    }
+    return null;
+}
+
+const failedLogins = new Map(); // ip -> { count, resetAt }
+
+function isRateLimited(ip) {
+    const entry = failedLogins.get(ip);
+    if (!entry) return false;
+    if (entry.resetAt < Date.now()) {
+        failedLogins.delete(ip);
+        return false;
+    }
+    return entry.count >= MAX_FAILED_LOGINS;
+}
+
+function recordFailedLogin(ip) {
+    const now = Date.now();
+    const entry = failedLogins.get(ip);
+    if (!entry || entry.resetAt < now) {
+        failedLogins.set(ip, { count: 1, resetAt: now + FAILED_LOGIN_WINDOW_MS });
+    } else {
+        entry.count += 1;
+    }
+}
+
+// ---------- middleware ----------
+
+function requireAuth(req, res, next) {
+    const header = req.get('Authorization') || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+    const user = token && verifyToken(token);
+    if (!user) {
+        return res.status(401).json({ error: 'Sign in required' });
+    }
+    req.user = user;
+    next();
+}
+
+// ---------- routes ----------
+
+initSetupCode();
+
+const router = express.Router();
+
+router.get('/status', (req, res) => {
+    res.json({ setupRequired: loadUsers().length === 0 });
+});
+
+router.post('/register', async (req, res) => {
+    if (loadUsers().length > 0) {
+        return res.status(403).json({ error: 'An account already exists. Sign in instead.' });
+    }
+
+    // Wrong setup codes count toward the same lockout as wrong passwords, so
+    // the code can't be guessed by brute force.
+    const ip = req.socket.remoteAddress;
+    if (isRateLimited(ip)) {
+        return res.status(429).json({ error: 'Too many failed attempts. Try again in a few minutes.' });
+    }
+
+    const { username, password, setupCode } = req.body || {};
+    if (!setupCodeMatches(setupCode)) {
+        recordFailedLogin(ip);
+        console.warn(`Wrong setup code entered from ${ip}`);
+        return res.status(403).json({ error: 'Incorrect setup code.' });
+    }
+
+    const problem = validateCredentials(username, password);
+    if (problem) return res.status(400).json({ error: problem });
+
+    // Only the salted scrypt hash is stored, never the password itself.
+    const passwordHash = await hashPassword(password);
+
+    // Re-check after the async hash in case two registrations raced.
+    const users = loadUsers();
+    if (users.length > 0) {
+        return res.status(403).json({ error: 'An account already exists. Sign in instead.' });
+    }
+    users.push({ username, passwordHash, createdAt: new Date().toISOString() });
+    saveUsers(users);
+    deleteSetupCode(); // one-time: it can never be used again
+
+    failedLogins.delete(ip);
+    console.log(`Created account '${username}'`);
+    res.status(201).json({ token: createToken(username), username });
+});
+
+router.post('/login', async (req, res) => {
+    const ip = req.socket.remoteAddress;
+    if (isRateLimited(ip)) {
+        return res.status(429).json({ error: 'Too many failed sign-in attempts. Try again in a few minutes.' });
+    }
+
+    const { username, password } = req.body || {};
+    if (typeof username !== 'string' || typeof password !== 'string' || password.length > 256) {
+        return res.status(400).json({ error: 'Username and password are required.' });
+    }
+
+    // Hash the entered password with the account's salt and compare hashes.
+    const user = loadUsers().find(u => u.username === username);
+    const ok = await verifyPassword(password, user ? user.passwordHash : await DUMMY_HASH_PROMISE);
+
+    if (!user || !ok) {
+        recordFailedLogin(ip);
+        console.warn(`Failed sign-in for '${username}' from ${ip}`);
+        return res.status(401).json({ error: 'Incorrect username or password.' });
+    }
+
+    failedLogins.delete(ip);
+    res.json({ token: createToken(user.username), username: user.username });
+});
+
+router.get('/me', requireAuth, (req, res) => {
+    res.json({ username: req.user.username });
+});
+
+module.exports = { router, requireAuth };
