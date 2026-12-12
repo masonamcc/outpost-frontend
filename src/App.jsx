@@ -6,6 +6,7 @@ import {Route, Routes} from "react-router";
 import Settings from "./pages/settings.jsx";
 import Servers from "./pages/servers.jsx";
 import Scripts from "./pages/scripts.jsx";
+import Files from "./pages/files.jsx";
 import Navbar from "./constants/navbar.jsx";
 import {executeOnTerminal} from "./scripts/server-scripts.js";
 import Login from "./pages/login.jsx";
@@ -190,6 +191,7 @@ function Dashboard({user, refreshUser}) {
             <Route path="/settings" element={<Settings user={user} refreshUser={refreshUser} onSignOut={signOut} appendTerminal={appendTerminal}/>} />
             <Route path="/servers" element={can(user, 'servers', 'ssh') ? <Servers hostIp={hostIp} {...shared}/> : <NoAccess/>} />
             <Route path="/scripts" element={can(user, 'scripts', 'scriptsEdit') ? <Scripts {...shared}/> : <NoAccess/>} />
+            <Route path="/files" element={can(user, 'files') ? <Files {...shared}/> : <NoAccess/>} />
           </Routes>
         </div>
 

@@ -15,6 +15,7 @@ const LINKS = [
     {to: '/settings', label: 'Settings'},
     {to: '/servers', label: 'Servers', features: ['servers', 'ssh']},
     {to: '/scripts', label: 'Scripts', features: ['scripts', 'scriptsEdit']},
+    {to: '/files', label: 'Files', features: ['files']},
 ]
 
 function Navbar({user, onSignOut, onRefresh, refreshing}) {

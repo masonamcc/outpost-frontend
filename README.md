@@ -19,6 +19,11 @@ This repo is the React web app. The backend that runs commands on the host is in
   - The output streams in live.
   - Scripts can use any interpreter through a `#!` line, and can run with sudo.
   - SSH passwords are only used for a single run and are never stored.
+- **Files**:
+  - Browse the folders on a saved server over SSH, with breadcrumbs, quick places (home, `/etc`, `/var/log`…), sorting, a filter and a hidden-files toggle.
+  - Open text files (the first 1 MB) and images to view them, and download any file.
+  - Read-only. You can log in with sudo to see root-only folders.
+  - The SSH login is kept in memory only while the page is open.
 - **Settings**: shows your account details. Admins also manage users and groups here (see below).
 - **Updates**: when a new version is published, an update button appears in the navbar. Clicking it pulls and restarts both containers.
 - **Terminal panel**: shows the raw output of everything Outpost runs.
@@ -41,6 +46,7 @@ The first account created during setup is an admin. Admins can do the following 
 | SSH to servers | Testing SSH logins |
 | Run scripts | Running saved scripts |
 | Write scripts | Writing, saving and deleting scripts, and running unsaved ones |
+| Browse files | Browsing, viewing and downloading files on saved servers |
 | Mount NAS | The Mount NAS tool |
 | Install updates | Installing new versions |
 
@@ -104,12 +110,13 @@ The frontend container expects a backend container named `backend` on the same D
 src/
   App.jsx                 sign-in check, routes, terminal panel
   constants/              navbar, logo, update notice
-  pages/                  home, servers, scripts, settings, user-admin, wake-screen, login
+  pages/                  home, servers, scripts, files, settings, user-admin, wake-screen, login
   scripts/
     api.js                fetch wrapper, auth, runAction()
     access.js             feature keys and can(user, ...features)
     admin-scripts.js      users and groups API (admins)
     saved-scripts.js      scripts API
+    file-scripts.js       file browsing API
     server-scripts.js     server actions
     wol-scripts.js        Wake-on-LAN actions
     database-scripts.js   key-value storage (/store)

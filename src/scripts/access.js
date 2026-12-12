@@ -11,6 +11,7 @@ export const FEATURES = {
     ssh: 'ssh',
     scripts: 'scripts',
     scriptsEdit: 'scriptsEdit',
+    files: 'files',
     mount: 'mount',
     updates: 'updates',
 }
