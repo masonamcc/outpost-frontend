@@ -703,6 +703,174 @@ button.active-tab {
     }
 }
 
+/* ---------- Wake screen ---------- */
+
+.wake-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+    padding: 0.45rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    font-size: 0.85rem;
+}
+
+.wake-device {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+}
+
+.wake-dot {
+    flex-shrink: 0;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--muted);
+}
+
+.wake-dot.is-up {
+    background: var(--success);
+    box-shadow: 0 0 0 3px var(--success-bg);
+}
+
+.wake-dot.is-down {
+    background: var(--border-strong);
+}
+
+.wake-name {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.wake-name > span:first-child {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--text-h);
+}
+
+.wake-address {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 0.35rem;
+    font-size: 0.75rem;
+}
+
+.wake-mac {
+    padding: 0 0.2rem;
+    border: 1px dashed transparent;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font-size: inherit;
+    white-space: nowrap;
+}
+
+.wake-mac:hover {
+    border-color: var(--border-strong);
+    color: var(--text-h);
+}
+
+.wake-mac-edit {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    grid-column: 1 / -1;
+}
+
+.wake-mac-edit input {
+    flex: 1;
+    min-width: 0;
+    max-width: 22rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+}
+
+.wake-item > .wake-tag,
+.wake-item > .discover-tag {
+    justify-self: end;
+}
+
+.wake-tag {
+    padding: 0.15rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 0.7rem;
+    white-space: nowrap;
+}
+
+.wake-tag.is-good {
+    border-color: transparent;
+    background: var(--success-bg);
+    color: var(--success);
+}
+
+.wake-tag.is-warn {
+    border-color: transparent;
+    background: rgba(251, 191, 36, 0.12);
+    color: var(--warning);
+}
+
+.wake-tag.is-bad {
+    border-color: transparent;
+    background: var(--danger-bg);
+    color: var(--danger);
+}
+
+.wake-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.35rem;
+}
+
+.wake-actions .button-small {
+    white-space: nowrap;
+}
+
+.wake-message {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--text);
+}
+
+.wake-message.is-good {
+    color: var(--success);
+}
+
+.wake-message.is-bad {
+    color: var(--danger);
+}
+
+/* Phones: device + tag on top, buttons underneath. */
+@media (max-width: 720px) {
+    .wake-item {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .wake-actions {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (max-height: 520px) and (min-width: 900px) {
+    .wake-item {
+        padding: 0.3rem 0.6rem;
+        font-size: 0.8rem;
+    }
+
+    .wake-item .button-small {
+        padding: 0.2rem 0.6rem;
+    }
+}
+
 @media (max-width: 720px) {
     .home-grid.has-4-col {
         grid-template-columns: repeat(2, 1fr);

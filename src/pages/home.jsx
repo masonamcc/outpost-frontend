@@ -5,6 +5,7 @@ import 'react-simple-keyboard/build/css/index.css'
 import {executeOnTerminal} from "../scripts/server-scripts.js";
 import {save} from "../scripts/database-scripts.js";
 import {processDiscoverResult} from "../scripts/processors/discoverProcessor.js";
+import WakeScreen from "./wake-screen.jsx";
 
 // Values come from shell output as strings; anything non-numeric becomes null.
 function toNumber(value) {
@@ -229,6 +230,8 @@ function DiscoverScreen({scan, scanning, onRescan, components, setComponents}) {
             name: (device.hostname || '').replace(/\.(lan|local|home|lab)$/, '') || device.vendor || device.ip,
             ipAddress: device.ip,
             category: '',
+            // Kept for Wake-on-LAN. Randomized (private) MACs change, so they're skipped.
+            macAddress: device.mac && !device.privateMac ? device.mac : '',
         }]
         try {
             await save('components', next)
@@ -345,6 +348,11 @@ function Home({serverStatus, hostIp, components, setComponents, handleTerminalOu
         if (!scanning) runDiscover()
     }
 
+    const beginWake = function () {
+        setScreen('wake')
+        updateBreadcrumb('wake')
+    }
+
     const updateBreadcrumb = function(crumbName) {
         setBreadcrumb(prev => prev.at(-1) === crumbName ? prev : [...prev, crumbName])
     }
@@ -449,9 +457,14 @@ function Home({serverStatus, hostIp, components, setComponents, handleTerminalOu
                                 DISCOVER
                             </label>
                         </button>
-                        <button>
+                        <button onClick={beginWake} className={'discover-tile'}>
+                            <svg className={'tile-icon'} width={'22'} height={'22'} viewBox={'0 0 24 24'} fill={'none'}
+                                 stroke={'currentColor'} strokeWidth={'2'} strokeLinecap={'round'} aria-hidden={'true'}>
+                                <path d={'M12 3v8'}/>
+                                <path d={'M6.34 7.34a8 8 0 1 0 11.32 0'}/>
+                            </svg>
                             <label>
-
+                                WAKE
                             </label>
                         </button>
                         <QuickTile className={'span-2-col span-2-row home-tile'}>
@@ -498,6 +511,15 @@ function Home({serverStatus, hostIp, components, setComponents, handleTerminalOu
                         onRescan={runDiscover}
                         components={components}
                         setComponents={setComponents}
+                    />
+                }
+
+                {screen === 'wake' &&
+                    <WakeScreen
+                        components={components}
+                        setComponents={setComponents}
+                        hostIp={hostIp}
+                        handleTerminalOutput={handleTerminalOutput}
                     />
                 }
 
