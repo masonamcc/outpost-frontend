@@ -384,7 +384,7 @@ function ServerAccess({servers, groups, onChanged}) {
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState('')
 
-    const hasAll = (group) => group.builtIn || group.servers === 'all'
+    const hasAll = (group) => group.builtIn || !Array.isArray(group.servers)
     const has = (group, key) => hasAll(group) || group.servers.includes(key)
 
     async function save(group, next) {
@@ -493,6 +493,15 @@ export function ServerAccessPanel({refreshUser}) {
 
     if (error && !groupData) return <p className={'auth-error'}>Couldn't load groups: {error}</p>
     if (!groupData) return <span className={'skeleton'}/>
+
+    // A backend from before server access doesn't send the server list.
+    if (!Array.isArray(groupData.servers)) {
+        return (
+            <p className={'auth-error'}>
+                The Outpost backend doesn't support server access yet. Deploy the latest backend, then come back here.
+            </p>
+        )
+    }
 
     return (
         <div className={'flex-column gap-1 fade-in'}>
