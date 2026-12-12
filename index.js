@@ -32,11 +32,13 @@ const kvSet = db.prepare(`
 const kvDel = db.prepare('DELETE FROM kv WHERE key = ?');
 const kvList = db.prepare('SELECT key, updated_at FROM kv ORDER BY key');
 
+// The frontend stores every key as { value }, so the saved servers are
+// { value: [...] } (see the frontend's database-scripts.js).
 function readComponents() {
     const row = kvGet.get('components');
     if (!row) return [];
     try {
-        const list = JSON.parse(row.value);
+        const list = JSON.parse(row.value)?.value;
         return Array.isArray(list) ? list : [];
     } catch {
         return [];
@@ -249,15 +251,20 @@ app.get('/store/:key', (req, res) => {
     const row = kvGet.get(req.params.key);
     if (!row) return res.status(404).json({ error: 'not found' });
     const value = JSON.parse(row.value);
-    res.json(req.params.key === 'components' ? access.visibleComponents(req.user, value) : value);
+    if (req.params.key === 'components') {
+        // Only the servers this user's groups allow, in the same { value } wrapper.
+        return res.json({ ...value, value: access.visibleComponents(req.user, value?.value) });
+    }
+    res.json(value);
 });
 
 app.put('/store/:key', canWriteKey, (req, res) => {
     let value = req.body;
     if (req.params.key === 'components') {
-        const merged = access.mergeComponents(req.user, value);
+        // Servers the user can't see are kept (see access.mergeComponents).
+        const merged = access.mergeComponents(req.user, value?.value);
         if (merged.error) return res.status(403).json({ error: merged.error });
-        value = merged.components;
+        value = { ...value, value: merged.components };
     }
     kvSet.run(req.params.key, JSON.stringify(value));
     res.json({ ok: true });
