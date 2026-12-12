@@ -1840,7 +1840,7 @@ button.active-tab {
 }
 
 .access-check.is-on svg {
-    stroke: #fff;
+    stroke: #16171d;
 }
 
 /* Admins: on and locked. */
@@ -1856,5 +1856,124 @@ button.active-tab {
     .access-table th[scope='row'],
     .access-table .access-feature-head {
         min-width: 8rem;
+    }
+}
+
+/* ---------- Scripts page ---------- */
+
+.scripts-layout {
+    display: grid;
+    grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+}
+
+.scripts-list {
+    max-height: 70vh;
+    overflow-y: auto;
+}
+
+.script-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
+    width: 100%;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    text-align: left;
+}
+
+.script-item.is-selected {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+}
+
+.script-item-name {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--text-h);
+    font-weight: 500;
+    word-break: break-word;
+}
+
+.script-item .stat-detail {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.code-editor {
+    width: 100%;
+    min-height: 16rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: #111217;
+    color: var(--text-h);
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.5;
+    tab-size: 4;
+    white-space: pre;
+    overflow: auto;
+    resize: vertical;
+}
+
+.code-editor:read-only {
+    color: var(--text);
+}
+
+.scripts-toolbar {
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.scripts-run-row select {
+    flex: 1;
+    min-width: 0;
+}
+
+.script-status.is-good { color: var(--success); }
+.script-status.is-warn { color: var(--warning); }
+.script-status.is-bad { color: var(--danger); }
+
+.script-output {
+    max-height: 22rem;
+    margin: 0;
+    padding: 0.75rem 1rem;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: #111217;
+    color: var(--text-h);
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+@media (max-width: 900px) {
+    .scripts-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .scripts-list {
+        max-height: 14rem;
+    }
+}
+
+@media (max-height: 520px) and (min-width: 900px) {
+    .code-editor {
+        min-height: 9rem;
+    }
+
+    .script-output {
+        max-height: 9rem;
     }
 }

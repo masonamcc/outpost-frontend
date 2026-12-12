@@ -9,6 +9,8 @@ export const FEATURES = {
     wol: 'wol',
     servers: 'servers',
     ssh: 'ssh',
+    scripts: 'scripts',
+    scriptsEdit: 'scriptsEdit',
     mount: 'mount',
     updates: 'updates',
 }

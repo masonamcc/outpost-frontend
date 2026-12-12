@@ -13,10 +13,10 @@
   --muted: #6b7280;
 
   /* Accent + status */
-  --accent: #c084fc;
-  --accent-strong: #a855f7;
-  --accent-bg: rgba(192, 132, 252, 0.12);
-  --accent-border: rgba(192, 132, 252, 0.45);
+  --accent: #FFBF00;
+  --accent-strong: #FFBF00;
+  --accent-bg: rgba(255, 191, 0, 0.12);
+  --accent-border: rgba(255, 191, 0, 0.45);
   --success: #4ade80;
   --success-bg: rgba(74, 222, 128, 0.12);
   --warning: #fbbf24;
@@ -133,11 +133,11 @@ button:disabled {
 button.btn-primary {
   background: var(--accent-strong);
   border-color: var(--accent-strong);
-  color: #fff;
+  color: #16171d;
 }
 
 button.btn-primary:hover:not(:disabled) {
-  background: #9333ea;
+  background: #E6AC00;
 }
 
 button.btn-ghost {

@@ -13,7 +13,7 @@ const ADMIN_GROUP = 'admins'
 const MIN_PASSWORD = 8
 
 // A tappable on/off box (big enough for a touch screen).
-function Check({checked, onChange, disabled, label}) {
+export function Check({checked, onChange, disabled, label}) {
     return (
         <button type={'button'} role={'checkbox'} aria-checked={checked} aria-label={label} title={label}
                 className={`access-check${checked ? ' is-on' : ''}`} disabled={disabled}
@@ -44,7 +44,7 @@ function GroupPicker({groups, value, onChange, disabled}) {
     )
 }
 
-function PasswordInput({value, onChange, placeholder, autoFocus}) {
+export function PasswordInput({value, onChange, placeholder, autoFocus}) {
     const [show, setShow] = useState(false)
     return (
         <div className={'password-input'}>
@@ -57,7 +57,7 @@ function PasswordInput({value, onChange, placeholder, autoFocus}) {
     )
 }
 
-function ConfirmModal({title, children, confirmLabel, onConfirm, onCancel}) {
+export function ConfirmModal({title, children, confirmLabel, onConfirm, onCancel}) {
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState('')
     async function confirm() {

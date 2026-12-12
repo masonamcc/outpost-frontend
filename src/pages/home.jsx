@@ -481,7 +481,7 @@ function Home({user, serverStatus, hostIp, components, setComponents, handleTerm
                                 WAKE
                             </label>
                         </button>
-                        <QuickTile className={'span-2-col span-2-row home-tile'}>
+                        <QuickTile className={'home-tile'}>
                             <label>
                                 QUICK
                             </label>
