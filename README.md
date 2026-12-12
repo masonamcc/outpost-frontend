@@ -1,20 +1,122 @@
-# React + Vite
+# Outpost — frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Outpost is a dashboard for a home server rack. It shows the host's stats and keeps a list of saved servers and devices. From it you can wake devices on your network and run scripts on other machines. It is designed to work on a desktop browser, a phone, and a small wide screen mounted in the rack (1200×400).
 
-Currently, two official plugins are available:
+This repo is the React web app. The backend that runs commands on the host is in [outpost-backend](https://github.com/masonamcc/outpost-backend). Outpost targets Linux hosts.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
 
-## React Compiler
+- **Home**: CPU, memory, disk and Docker container stats for the host, plus quick tools:
+  - **Discover**: scans the local network and saves the devices it finds, including their MAC addresses.
+  - **Wake**:
+    - Shows which saved devices are online.
+    - Sends Wake-on-LAN packets.
+    - Logs in to a device over SSH to check whether Wake-on-LAN is turned on, and turns it on (persistently) if not.
+  - **Mount NAS**: checks for the CIFS mount helper.
+- **Servers**: lets you add, ping, test SSH logins to, and remove saved servers.
+- **Scripts**:
+  - Write and save shell scripts, then run them over SSH on a saved server you pick.
+  - The output streams in live.
+  - Scripts can use any interpreter through a `#!` line, and can run with sudo.
+  - SSH passwords are only used for a single run and are never stored.
+- **Settings**: shows your account details. Admins also manage users and groups here (see below).
+- **Updates**: when a new version is published, an update button appears in the navbar. Clicking it pulls and restarts both containers.
+- **Terminal panel**: shows the raw output of everything Outpost runs.
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+## Users, groups and access
 
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
+The first account created during setup is an admin. Admins can do the following in **Settings**:
 
-## Expanding the ESLint configuration
+- Create users, set their passwords, and delete them.
+- Put users into groups.
+- Choose which features each group can use, in a feature × group grid.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
-# outpost-frontend
+| Feature | Allows |
+| --- | --- |
+| Server stats | Host stats on Home |
+| Discover devices | Network scan, saving devices |
+| Wake devices | Wake-on-LAN packets, online status |
+| Set up Wake-on-LAN | Checking or turning on Wake-on-LAN over SSH |
+| Manage servers | Adding, pinging and removing saved servers |
+| SSH to servers | Testing SSH logins |
+| Run scripts | Running saved scripts |
+| Write scripts | Writing, saving and deleting scripts, and running unsaved ones |
+| Mount NAS | The Mount NAS tool |
+| Install updates | Installing new versions |
+
+How access works:
+
+- The built-in **Admins** group always has every feature. Only admins can manage accounts or run raw shell commands.
+- A user in several groups gets everything those groups allow.
+- Changes apply immediately.
+- Resetting a password signs that user out everywhere.
+- Permissions are **enforced by the backend**. The frontend only hides what a user can't use. The browser never sends shell commands for normal features. It asks for a named action, such as `POST /api/action/wake`, and the backend builds the command after checking the user's groups.
+
+## How it fits together
+
+```
+browser ──> frontend container (nginx) ──/api/*──> backend container ──> host shell / SSH
+```
+
+- The frontend calls the backend at `/api` on the same address that served the page:
+  - In Docker, nginx proxies `/api/*` to the `backend` container (`docker/nginx.conf`).
+  - In development, Vite does the same (`vite.config.js`).
+- Because the frontend never needs to know the backend's address, more than one copy can run side by side on different ports.
+- Command output is streamed back as plain text, ending with `[exit code: N]`.
+- Signing in returns a token, which is stored in `localStorage` (`outpost-token`) and sent as a Bearer header.
+
+## Development
+
+You need Node 22 or later.
+
+```sh
+npm install
+npm run dev        # http://localhost:4455
+npm run lint
+npm run build      # outputs to dist/
+```
+
+By default, the dev server forwards `/api` to the backend at `hostIp:backendPort` from `config.json`. To use a backend running on your own machine instead:
+
+```sh
+OUTPOST_BACKEND=http://localhost:4456 npm run dev
+```
+
+The version shown in the navbar comes from `package.json`.
+
+## Docker image
+
+`Dockerfile` builds the app with Node and serves `dist/` with nginx on port 80, using `docker/nginx.conf`. That config:
+
+- proxies `/api/` to `http://backend:4456`, with streaming responses passed through unbuffered;
+- serves the single-page app for unknown paths;
+- never caches `index.html`, so updates show up straight away.
+
+```sh
+docker build -t outpost-frontend .
+```
+
+The frontend container expects a backend container named `backend` on the same Docker network.
+
+## Project layout
+
+```
+src/
+  App.jsx                 sign-in check, routes, terminal panel
+  constants/              navbar, logo, update notice
+  pages/                  home, servers, scripts, settings, user-admin, wake-screen, login
+  scripts/
+    api.js                fetch wrapper, auth, runAction()
+    access.js             feature keys and can(user, ...features)
+    admin-scripts.js      users and groups API (admins)
+    saved-scripts.js      scripts API
+    server-scripts.js     server actions
+    wol-scripts.js        Wake-on-LAN actions
+    database-scripts.js   key-value storage (/store)
+    update-scripts.js     update status / apply
+    processors/           parsers that turn command output into results
+  styles/                 global, navbar, spacing and indicator styles
+docker/nginx.conf         production web server and /api proxy
+```
+
+The colours are CSS variables in `src/index.css`. The accent is `--accent: #FFBF00`.
