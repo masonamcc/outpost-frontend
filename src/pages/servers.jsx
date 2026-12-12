@@ -436,7 +436,7 @@ function Servers({user, hostIp, components, setComponents, handleTerminalOutput,
                 {view?.key === 'servers' &&
                     <SavedServers user={user} components={components} setComponents={setComponents}
                                   handleTerminalOutput={handleTerminalOutput}/>}
-                {view?.key === 'files' && <Files components={components}/>}
+                {view?.key === 'files' && <Files user={user} components={components}/>}
                 {view?.key === 'wake' &&
                     <WakeScreen user={user} components={components} setComponents={setComponents}
                                 hostIp={hostIp} handleTerminalOutput={handleTerminalOutput}/>}

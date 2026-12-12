@@ -1,12 +1,14 @@
 import {useEffect, useMemo, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 import {useSearchParams} from "react-router";
-import {fetchFile, listFiles, readFile, saveBlob} from "../scripts/file-scripts.js";
+import {deleteFiles, fetchFile, listFiles, readFile, saveBlob, transferFiles} from "../scripts/file-scripts.js";
+import {can} from "../scripts/access.js";
 import {lastSshUser, rememberSshUser} from "../scripts/saved-scripts.js";
-import {Check, PasswordInput} from "./user-admin.jsx";
+import {Check, ConfirmModal, PasswordInput} from "./user-admin.jsx";
 
-// Browse the files on a saved server over SSH: folders, text previews and
-// downloads. Read-only. The server and folder are in the URL (?server=&path=),
+// Browse the files on a saved server over SSH: folders, previews and
+// downloads, and (with "Copy and move files") copying and moving between
+// folders and servers: tick items, Copy or Cut, go anywhere, Paste. The server and folder are in the URL (?server=&path=),
 // so the browser's back and forward buttons work. It's shown as the File
 // Explorer view on the Servers page, which keeps its own ?view= in the URL. SSH logins are kept in
 // memory per server until the page is left; they're never saved.
@@ -423,7 +425,8 @@ function sortEntries(entries, {key, desc}) {
     })
 }
 
-export default function Files({components}) {
+export default function Files({user, components}) {
+    const canWrite = can(user, 'filesWrite')
     const [params, setSearchParams] = useSearchParams()
     const serverIp = params.get('server') || ''
     const path = params.get('path') || ''
@@ -460,6 +463,10 @@ export default function Files({components}) {
     })
     const [editingPath, setEditingPath] = useState(null) // the typed path while editing
     const [viewing, setViewing] = useState(null) // {files: [{entry, path}], path}
+    const [selection, setSelection] = useState({key: '', names: []}) // ticked items in one folder
+    const [clipboard, setClipboard] = useState(null) // {mode: 'copy'|'move', ip, serverName, dir, names}
+    const [transfer, setTransfer] = useState(null) // {mode, count, done, total} while copying
+    const [deleting, setDeleting] = useState(null) // {ip, dir, names} waiting for "Delete" to be confirmed
 
     const loginOf = (ip, s) => ({user: s.user, password: s.password, sudo: s.sudo, ipAddress: ip})
     // Thumbnails for the current server's login, dropped when it changes.
@@ -605,12 +612,97 @@ export default function Files({components}) {
     const hiddenCount = current && !showHidden ? listing.entries.filter(e => e.name.startsWith('.')).length : 0
     const folderCount = visible.filter(isFolder).length
 
+    // Ticked items, only for the folder they were ticked in (and still there).
+    const selectionKey = current ? `${serverIp}|${listing.path}` : ''
+    const selected = new Set(selection.key === selectionKey && current
+        ? selection.names.filter(name => listing.entries.some(e => e.name === name)) : [])
+    const allTicked = visible.length > 0 && visible.every(e => selected.has(e.name))
+
+    function tick(name, on) {
+        const names = [...selected].filter(n => n !== name)
+        setSelection({key: selectionKey, names: on ? [...names, name] : names})
+    }
+
+    function tickAll(on) {
+        setSelection({key: selectionKey, names: on ? visible.map(e => e.name) : []})
+    }
+
+    function toClipboard(mode) {
+        setClipboard({mode, ip: serverIp, serverName: server?.name || serverIp, dir: listing.path, names: [...selected]})
+        setSelection({key: '', names: []})
+        setNotice('')
+    }
+
+    const sameFolder = !!clipboard && current && clipboard.ip === serverIp && clipboard.dir === listing.path
+    const pasteBlocked = !clipboard || !current || !!transfer || sameFolder
+    const pasteLabel = clipboard?.mode === 'move' ? 'Move here' : 'Paste here'
+    const serverName = server?.name || serverIp
+    const them = clipboard?.names.length === 1 ? 'it' : 'them'
+
+    // What to do next with the clipboard, where the page is now (null: paste can go ahead).
+    function pasteHint() {
+        if (!sessions[clipboard.ip]) return `You've logged out of ${clipboard.serverName}. Log in to it again so Outpost can read the files.`
+        if (!server) return `Next: pick the server to put ${them} on, from the Servers list.`
+        if (!session) return `Next: log in to ${serverName}, then open the folder to put ${them} in.`
+        if (!current) return 'Opening this folder…'
+        if (sameFolder) {
+            return `Next: open the folder you want ${them} in. It can be on ${serverName} or on another server from the Servers list. Then press ${pasteLabel}.`
+        }
+        return null
+    }
+
+    function askDelete() {
+        setDeleting({ip: serverIp, dir: listing.path, names: [...selected]})
+    }
+
+    async function confirmDelete() {
+        const job = deleting
+        await deleteFiles(loginOf(job.ip, sessions[job.ip]), job.dir, job.names)
+        setDeleting(null)
+        setSelection({key: '', names: []})
+        // Don't keep deleted items on the clipboard.
+        setClipboard(prev => {
+            if (!prev || prev.ip !== job.ip || prev.dir !== job.dir) return prev
+            const left = prev.names.filter(n => !job.names.includes(n))
+            return left.length ? {...prev, names: left} : null
+        })
+        setReloads(n => n + 1)
+    }
+
+    async function paste() {
+        const from = sessions[clipboard.ip]
+        if (!from) {
+            setNotice(`Log in to ${clipboard.serverName} again to ${clipboard.mode === 'move' ? 'move' : 'copy'} from it.`)
+            return
+        }
+        const job = clipboard
+        setNotice('')
+        setTransfer({mode: job.mode, count: job.names.length, done: 0, total: null})
+        try {
+            await transferFiles({
+                from: {...loginOf(job.ip, from), dir: job.dir},
+                to: {...loginOf(serverIp, session), dir: listing.path},
+                names: job.names,
+                mode: job.mode,
+            }, (done, total) => setTransfer(prev => prev && {...prev, done, total}))
+            if (job.mode === 'move') setClipboard(null)
+        } catch (err) {
+            setNotice(err.message)
+        }
+        setTransfer(null)
+        setReloads(n => n + 1)
+    }
+
     return (
         <div className={'fade-in'}>
             <div className={'files-layout'}>
                 <div className={'flex-column gap-1 files-sidebar'}>
                     <div className={'card flex-column gap-half'}>
                         <h3>Servers</h3>
+                        {clipboard && servers.length > 1 &&
+                            <p className={'stat-detail files-sidebar-hint'}>
+                                {clipboard.mode === 'move' ? 'Moving' : 'Copying'}: open any server here to put {them} on it.
+                            </p>}
                         {!servers.length && <p className={'stat-detail'}>Save a server on the Servers page first.</p>}
                         {servers.map(s => {
                             const loggedIn = sessions[s.ipAddress]
@@ -621,6 +713,7 @@ export default function Files({components}) {
                                         <span className={'script-item-name'}>{s.name || s.ipAddress}</span>
                                         <span className={'stat-detail'}>
                                             {loggedIn ? `${loggedIn.user}@${s.ipAddress}${loggedIn.sudo ? ' · sudo' : ''}` : s.ipAddress}
+                                            {clipboard?.ip === s.ipAddress && ' · copying from here'}
                                         </span>
                                     </button>
                                     {loggedIn &&
@@ -650,6 +743,40 @@ export default function Files({components}) {
                 </div>
 
                 <div className={'card flex-column gap-1 files-main'}>
+                    {canWrite && transfer &&
+                        <div className={'files-actions'}>
+                            <div className={'files-actions-group files-progress'}>
+                                <span>
+                                    {transfer.mode === 'move' ? 'Moving' : 'Copying'} {transfer.count} item{transfer.count === 1 ? '' : 's'}…
+                                    {transfer.total
+                                        ? ` ${formatSize(transfer.done)} of ${formatSize(transfer.total)}`
+                                        : transfer.done ? ` ${formatSize(transfer.done)}` : ''}
+                                </span>
+                                <div className={'meter'}>
+                                    <div className={`meter-fill${transfer.total ? '' : ' is-indeterminate'}`}
+                                         style={{width: transfer.total ? `${Math.min(100, transfer.done / transfer.total * 100)}%` : '35%'}}/>
+                                </div>
+                            </div>
+                        </div>}
+
+                    {canWrite && clipboard && !transfer &&
+                        <div className={'files-actions files-clipboard-bar'}>
+                            <div className={'files-actions-group'}>
+                                <span className={'files-clipboard'}>
+                                    <strong>{clipboard.mode === 'move' ? 'Moving' : 'Copying'} {clipboard.names.length === 1 ? clipboard.names[0] : `${clipboard.names.length} items`}</strong>
+                                    <span className={'stat-detail'}> from {clipboard.serverName}:{clipboard.dir}</span>
+                                </span>
+                                {!pasteHint() &&
+                                    <button className={'btn-primary button-small'} onClick={paste} disabled={pasteBlocked}>
+                                        {pasteLabel}
+                                    </button>}
+                                <button className={'btn-ghost button-small'} onClick={() => setClipboard(null)}>Cancel</button>
+                            </div>
+                            <p className={'stat-detail files-clipboard-hint'}>
+                                {pasteHint() || <>{clipboard.mode === 'move' ? 'Move' : 'Copy'} {them} into <strong>{serverName}:{listing.path}</strong>? Press {pasteLabel}, or open another folder.</>}
+                            </p>
+                        </div>}
+
                     {!server &&
                         <p className={'stat-detail'}>
                             {serverIp ? `${serverIp} isn't a saved server.` : 'Pick a server to browse its files.'}
@@ -725,6 +852,28 @@ export default function Files({components}) {
                             </div>
                         </div>
 
+                        {canWrite && current && selected.size > 0 &&
+                            <div className={'files-actions'}>
+                                <div className={'files-actions-group'}>
+                                    <span>{selected.size} selected</span>
+                                    <button className={'button-small'} disabled={!!transfer}
+                                            title={'Copy, then open the folder (on any server) to paste into'}
+                                            onClick={() => toClipboard('copy')}>Copy</button>
+                                    <button className={'button-small'} disabled={!!transfer}
+                                            title={'Move: open the folder (on any server) to move into next'}
+                                            onClick={() => toClipboard('move')}>Cut</button>
+                                    <button className={'warning button-small'} disabled={!!transfer}
+                                            onClick={askDelete}>Delete</button>
+                                    <button className={'btn-ghost button-small'} onClick={() => tickAll(false)}>Clear</button>
+                                </div>
+                                <p className={'stat-detail files-clipboard-hint'}>
+                                    Copy or Cut, then open the folder you want {selected.size === 1 ? 'it' : 'them'} in, on this server or another, and press Paste here.
+                                </p>
+                            </div>}
+
+                        {canWrite && current && !selected.size && !clipboard && !transfer && visible.length > 0 &&
+                            <p className={'stat-detail files-hint'}>Tick items to copy, move or delete them.</p>}
+
                         {error &&
                             <div className={'files-error flex gap-half space-between'}>
                                 <p className={'auth-error'}>{error}</p>
@@ -747,23 +896,36 @@ export default function Files({components}) {
                                 {visible.map(entry => {
                                     const full = joinPath(listing.path, entry.name)
                                     return (
-                                        <button key={entry.name} type={'button'} role={'listitem'} title={entry.name}
-                                                className={`files-tile${isFolder(entry) ? ' is-folder' : ''}${entry.name.startsWith('.') ? ' is-hidden' : ''}`}
-                                                onClick={() => open(entry)}>
+                                        <div key={entry.name} role={'listitem'} tabIndex={0} title={entry.name}
+                                             className={`files-tile${isFolder(entry) ? ' is-folder' : ''}${entry.name.startsWith('.') ? ' is-hidden' : ''}${selected.has(entry.name) ? ' is-selected' : ''}`}
+                                             onClick={() => open(entry)}
+                                             onKeyDown={(e) => {
+                                                 if (e.key === 'Enter') open(entry)
+                                                 else if (e.key === 'Delete' && canWrite && selected.size && !transfer) askDelete()
+                                             }}>
+                                            {canWrite &&
+                                                <span className={`files-tile-select${selected.size ? ' is-shown' : ''}`} onClick={(e) => e.stopPropagation()}>
+                                                    <Check checked={selected.has(entry.name)} label={`Select ${entry.name}`}
+                                                           onChange={(on) => tick(entry.name, on)}/>
+                                                </span>}
                                             <Thumb entry={entry} path={full} thumbs={thumbs}/>
                                             <span className={'files-tile-name'}>{entry.name}</span>
                                             {(view === 'large' || view === 'xl') &&
                                                 <span className={'stat-detail files-tile-meta'}>
                                                     {isFolder(entry) ? formatDate(entry.modified) : `${formatSize(entry.size)} · ${formatDate(entry.modified)}`}
                                                 </span>}
-                                        </button>
+                                        </div>
                                     )
                                 })}
                             </div>}
 
                         {current && view === 'list' &&
-                            <div className={'files-table'} role={'table'} aria-label={`Files in ${listing.path}`}>
+                            <div className={`files-table${canWrite ? ' has-select' : ''}`} role={'table'} aria-label={`Files in ${listing.path}`}>
                                 <div className={'files-row files-head'} role={'row'}>
+                                    {canWrite &&
+                                        <span className={'files-select'} role={'columnheader'}>
+                                            <Check checked={allTicked} label={'Select everything shown'} onChange={tickAll}/>
+                                        </span>}
                                     {COLUMNS.map(col => (
                                         <button key={col.key} type={'button'} role={'columnheader'}
                                                 className={`files-sort ${col.className || ''}`}
@@ -779,9 +941,18 @@ export default function Files({components}) {
                                             : hiddenCount ? `Only hidden files here (${hiddenCount}).` : 'This folder is empty.'}
                                     </p>}
                                 {visible.map(entry => (
-                                    <button key={entry.name} type={'button'} role={'row'}
-                                            className={`files-row${isFolder(entry) ? ' is-folder' : ''}${entry.name.startsWith('.') ? ' is-hidden' : ''}`}
-                                            onClick={() => open(entry)}>
+                                    <div key={entry.name} role={'row'} tabIndex={0}
+                                         className={`files-row${isFolder(entry) ? ' is-folder' : ''}${entry.name.startsWith('.') ? ' is-hidden' : ''}${selected.has(entry.name) ? ' is-selected' : ''}`}
+                                         onClick={() => open(entry)}
+                                         onKeyDown={(e) => {
+                                                 if (e.key === 'Enter') open(entry)
+                                                 else if (e.key === 'Delete' && canWrite && selected.size && !transfer) askDelete()
+                                             }}>
+                                        {canWrite &&
+                                            <span className={'files-select'} role={'cell'} onClick={(e) => e.stopPropagation()}>
+                                                <Check checked={selected.has(entry.name)} label={`Select ${entry.name}`}
+                                                       onChange={(on) => tick(entry.name, on)}/>
+                                            </span>}
                                         <span className={'files-name'} role={'cell'}>
                                             <EntryIcon entry={entry}/>
                                             <span className={'files-name-text'}>{entry.name}</span>
@@ -792,7 +963,7 @@ export default function Files({components}) {
                                         <span role={'cell'}>{formatDate(entry.modified)}</span>
                                         <span role={'cell'} className={'files-mono file-col-extra'}>{entry.mode}</span>
                                         <span role={'cell'} className={'file-col-extra'}>{entry.owner}</span>
-                                    </button>
+                                    </div>
                                 ))}
                             </div>}
 
@@ -805,6 +976,23 @@ export default function Files({components}) {
                     </>}
                 </div>
             </div>
+
+            {deleting &&
+                <ConfirmModal title={`Delete ${deleting.names.length === 1 ? deleting.names[0] : `${deleting.names.length} items`}?`}
+                              confirmLabel={'Delete'} onCancel={() => setDeleting(null)} onConfirm={confirmDelete}>
+                    <div className={'flex-column gap-half'}>
+                        <p>
+                            This permanently deletes {deleting.names.length === 1 ? 'it' : 'them'} from{' '}
+                            <strong>{servers.find(s => s.ipAddress === deleting.ip)?.name || deleting.ip}:{deleting.dir}</strong>.
+                            Folders are deleted with everything inside. It can't be undone.
+                        </p>
+                        {deleting.names.length > 1 &&
+                            <ul className={'files-delete-list'}>
+                                {deleting.names.slice(0, 8).map(n => <li key={n}>{n}</li>)}
+                                {deleting.names.length > 8 && <li className={'stat-detail'}>and {deleting.names.length - 8} more</li>}
+                            </ul>}
+                    </div>
+                </ConfirmModal>}
 
             {loginPrompt &&
                 <LoginModal server={loginPrompt.server} initial={loginPrompt.initial} error={loginPrompt.error}

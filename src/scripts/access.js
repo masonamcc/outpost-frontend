@@ -12,6 +12,7 @@ export const FEATURES = {
     scripts: 'scripts',
     scriptsEdit: 'scriptsEdit',
     files: 'files',
+    filesWrite: 'filesWrite',
     mount: 'mount',
     updates: 'updates',
 }

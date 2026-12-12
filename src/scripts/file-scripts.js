@@ -24,6 +24,11 @@ async function post(path, login, body) {
     throw new Error(data.error || `Something went wrong (HTTP ${response.status})`)
 }
 
+// Deletes `names` (entries of the folder `dir`) for good.
+export async function deleteFiles(login, dir, names) {
+    return (await post('/delete', login, {dir, names})).json()
+}
+
 // '' = the SSH user's home folder.
 // -> { path, entries: [{ name, type, size, modified, mode, owner, group, target?, targetType? }], truncated, total }
 export async function listFiles(login, path) {
@@ -33,6 +38,55 @@ export async function listFiles(login, path) {
 // -> { path, size, truncated, binary, content } (the first 1 MB)
 export async function readFile(login, path) {
     return (await post('/read', login, {path})).json()
+}
+
+// Copies or moves `names` (entries of from.dir) into to.dir, on the same or
+// another server. from/to: { user, password, ipAddress, sudo, dir }.
+// onProgress(bytesDone, totalBytes | null). Errors carry `loginFailed` and
+// `side` ('from' | 'to') when a login or sudo didn't work.
+export async function transferFiles({from, to, names, mode}, onProgress) {
+    const response = await apiFetch('/files/transfer', {
+        method: 'POST',
+        body: JSON.stringify({from, to, names, mode}),
+    })
+    if (!response.ok) {
+        const data = await response.json().catch(() => ({}))
+        throw new Error(data.error || `Something went wrong (HTTP ${response.status})`)
+    }
+
+    // One JSON object per line: {total}, {done}..., then {ok} or {error}.
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let total = null
+    let result = null
+    while (true) {
+        const {done, value} = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, {stream: true})
+        let newline
+        while ((newline = buffer.indexOf('\n')) !== -1) {
+            const line = buffer.slice(0, newline).trim()
+            buffer = buffer.slice(newline + 1)
+            if (!line) continue
+            const message = JSON.parse(line)
+            if ('total' in message) {
+                total = message.total
+                onProgress?.(0, total)
+            }
+            if ('done' in message) onProgress?.(message.done, total)
+            if (message.ok || message.error) result = message
+        }
+    }
+
+    if (!result) throw new Error('The connection dropped before it finished.')
+    if (result.error) {
+        const reason = result.loginFailed && result.output !== undefined ? sshLoginError(result.output, result.exitCode) : null
+        const error = new Error(reason || result.error)
+        error.loginFailed = !!result.loginFailed
+        error.side = result.side
+        throw error
+    }
 }
 
 // The whole file as a Blob. onProgress(bytesSoFar, totalBytes).

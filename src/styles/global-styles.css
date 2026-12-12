@@ -2525,3 +2525,156 @@ button.active-tab {
 .files-tile-meta {
     font-size: 11px;
 }
+
+/* ---------- Files: selecting, copying and moving ---------- */
+
+.files-row:not(.files-head),
+.files-tile {
+    cursor: pointer;
+}
+
+.files-row:focus-visible,
+.files-tile:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+.files-table.has-select .files-row {
+    grid-template-columns: 1.5rem minmax(0, 1fr) 5.5rem 9.5rem 7rem 6rem;
+}
+
+@media (max-width: 1100px) {
+    .files-table.has-select .files-row {
+        grid-template-columns: 1.5rem minmax(0, 1fr) 5rem 8.5rem;
+    }
+}
+
+.files-select {
+    display: flex;
+    align-items: center;
+}
+
+.files-select .access-check,
+.files-tile-select .access-check {
+    width: 1.15rem;
+    height: 1.15rem;
+    border-radius: 4px;
+}
+
+.files-select .access-check svg,
+.files-tile-select .access-check svg {
+    width: 0.8rem;
+    height: 0.8rem;
+}
+
+.files-row.is-selected,
+.files-tile.is-selected {
+    background: var(--accent-bg, rgba(99, 102, 241, 0.12));
+}
+
+.files-tile {
+    position: relative;
+}
+
+.files-tile.is-selected {
+    border-color: var(--accent-border, var(--accent));
+}
+
+/* Tile checkboxes show on hover, or all the time once something's ticked. */
+.files-tile-select {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 1;
+    display: flex;
+    padding: 0.15rem;
+    border-radius: 6px;
+    background: var(--surface);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.files-tile:hover .files-tile-select,
+.files-tile:focus-within .files-tile-select,
+.files-tile-select.is-shown,
+.files-tile.is-selected .files-tile-select {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .files-tile-select {
+        opacity: 1;
+    }
+}
+
+.files-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--accent-border, var(--border));
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    font-size: 0.875rem;
+}
+
+.files-actions-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.files-clipboard {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.files-progress {
+    flex: 1;
+    flex-wrap: wrap;
+}
+
+.files-progress .meter {
+    flex: 1 1 10rem;
+    min-width: 8rem;
+}
+
+.meter-fill.is-indeterminate {
+    animation: files-indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes files-indeterminate {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(300%); }
+}
+
+/* Copy / move / delete guidance */
+.files-actions .files-clipboard-hint {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+.files-clipboard-bar {
+    background: var(--accent-bg, var(--surface-2));
+    border-color: var(--accent-border, var(--border));
+}
+
+.files-clipboard-bar .files-actions-group {
+    flex-wrap: wrap;
+}
+
+.files-hint,
+.files-sidebar-hint {
+    margin: 0;
+}
+
+.files-delete-list {
+    margin: 0;
+    padding-left: 1.25rem;
+    max-height: 12rem;
+    overflow: auto;
+    word-break: break-all;
+}
