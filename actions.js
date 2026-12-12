@@ -60,12 +60,13 @@ ${sshExec(login, remoteCommand, passwordOnStdin)}
 }
 
 // The same, without the "Connecting to..." line, for callers that parse the
-// output (files.js).
+// output (files.js). passwordOnStdin 'stream': the remote command gets this
+// process's stdin, for sending it data (files.js writes the password itself).
 function sshExec({ user, password, ipAddress }, remoteCommand, passwordOnStdin = false) {
     const ssh = `sshpass -e ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 -o NumberOfPasswordPrompts=1 -o LogLevel=ERROR ${shellQuote(`${user}@${ipAddress}`)} ${shellQuote(remoteCommand)}`;
     return `
 export SSHPASS=${shellQuote(password)}
-${passwordOnStdin ? `printf '%s\\n' "$SSHPASS" | ${ssh}` : `${ssh} </dev/null`}
+${passwordOnStdin === 'stream' ? ssh : passwordOnStdin ? `printf '%s\\n' "$SSHPASS" | ${ssh}` : `${ssh} </dev/null`}
 `;
 }
 

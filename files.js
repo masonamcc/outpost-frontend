@@ -1,5 +1,4 @@
-// Browsing files on saved servers over SSH. Read-only: nothing here changes
-// anything on the other machine.
+// Browsing, copying, moving and deleting files on saved servers over SSH.
 //
 //   POST /files/list      { user, password, ipAddress, sudo, path }
 //                         -> { path, entries: [...], truncated, total }
@@ -8,6 +7,11 @@
 //                         -> { path, size, truncated, binary, content }
 //                         The first MAX_PREVIEW bytes, for showing in the browser.
 //   POST /files/download  { ...login, path } -> the file's bytes
+//   POST /files/delete    { ...login, dir, names } -> { ok: true }
+//                         Deletes entries of one folder. Needs "Copy, move and delete files".
+//   POST /files/transfer  { from: {...login, dir}, to: {...login, dir}, names, mode }
+//                         Copies or moves entries of one folder to a folder on
+//                         the same or another server. Needs "Copy, move and delete files".
 //
 // All need the "Browse files" feature. Every request logs in again with the
 // password it's given; nothing is kept between requests. (SSH connection
@@ -19,7 +23,7 @@
 // login or sudo failed; `output` is ssh's/sudo's stderr, which the frontend's
 // sshErrors.js turns into a reason.
 //
-// Listing needs GNU find (for -printf) on the other machine.
+// Listing needs GNU find (for -printf) on the other machine; transfers need tar and du.
 
 const posix = require('node:path').posix;
 const express = require('express');
@@ -99,6 +103,128 @@ exit 0
 `;
 }
 
+// ---------- copying and moving ----------
+
+// Names of entries in one folder: no slashes, not . or ..
+function cleanNames(value) {
+    if (!Array.isArray(value) || value.length === 0) throw new ActionError('Pick something to copy or move');
+    if (value.length > 1000) throw new ActionError('Too many items at once');
+    const names = value.map(name => {
+        if (typeof name !== 'string' || !name || name.length > 255 || name.includes('/') || name.includes('\0') || name === '.' || name === '..') {
+            throw new ActionError('Not a valid file name');
+        }
+        return name;
+    });
+    return [...new Set(names)];
+}
+
+const quoteAll = (names) => names.map(shellQuote).join(' ');
+
+// Exit codes for transfers, on top of the ones above.
+const EXISTS = 72;
+const SUDO_FAILED = 73;
+const INTO_ITSELF = 74;
+
+function transferError(code, sudo, side) {
+    const where = side === 'to' ? 'the destination' : 'the source';
+    switch (code) {
+        case EXISTS: return 'Something with the same name is already there. Nothing was copied.';
+        case INTO_ITSELF: return "A folder can't be copied or moved into itself.";
+        case NOT_FOUND: return side === 'to'
+            ? "The destination folder doesn't exist."
+            : "Some of those files aren't there any more. Refresh and try again.";
+        case WRONG_KIND: return "The destination isn't a folder.";
+        case NO_PERMISSION: return sudo
+            ? `Permission denied on ${where}, even with sudo.`
+            : `Permission denied on ${where}. Log in to that server with sudo and try again.`;
+        default: return null;
+    }
+}
+
+// Packs the entries into a tar on stdout. Prints "SIZE <bytes>" on stderr
+// first, for the progress bar.
+function packScript(dir, names) {
+    return `
+cd -- ${shellQuote(dir)} 2>/dev/null || exit ${NOT_FOUND}
+for n in ${quoteAll(names)}; do
+    [ -e "$n" ] || [ -L "$n" ] || exit ${NOT_FOUND}
+    [ -r "$n" ] || exit ${NO_PERMISSION}
+done
+size=$(du -sbc -- ${quoteAll(names)} 2>/dev/null | tail -n 1 | cut -f 1)
+echo "SIZE \${size:-0}" >&2
+exec tar -cf - -- ${quoteAll(names)}
+`;
+}
+
+// Unpacks a tar from stdin, after checking nothing would be overwritten.
+function unpackScript(dir, names) {
+    return `
+d=${shellQuote(dir)}
+if [ ! -d "$d" ]; then
+    [ -e "$d" ] && exit ${WRONG_KIND}
+    exit ${NOT_FOUND}
+fi
+cd -- "$d" 2>/dev/null || exit ${NO_PERMISSION}
+[ -w . ] || exit ${NO_PERMISSION}
+for n in ${quoteAll(names)}; do
+    if [ -e "$n" ] || [ -L "$n" ]; then exit ${EXISTS}; fi
+done
+exec tar -xpf -
+`;
+}
+
+// Both ends on one server: cp -a or mv there, without going through Outpost.
+function localScript(fromDir, toDir, names, mode) {
+    return `
+s=${shellQuote(fromDir)}
+d=${shellQuote(toDir)}
+cd -- "$s" 2>/dev/null || exit ${NOT_FOUND}
+if [ ! -d "$d" ]; then
+    [ -e "$d" ] && exit ${WRONG_KIND}
+    exit ${NOT_FOUND}
+fi
+[ -w "$d" ] || exit ${NO_PERMISSION}
+for n in ${quoteAll(names)}; do
+    [ -e "$n" ] || [ -L "$n" ] || exit ${NOT_FOUND}
+    if [ -e "$d/$n" ] || [ -L "$d/$n" ]; then exit ${EXISTS}; fi
+    case "$d/" in "$s/$n/"*) exit ${INTO_ITSELF} ;; esac
+done
+${mode === 'move' ? 'exec mv --' : 'exec cp -a --'} ${quoteAll(names)} "$d/"
+`;
+}
+
+function removeScript(dir, names) {
+    return `
+cd -- ${shellQuote(dir)} 2>/dev/null || exit ${NOT_FOUND}
+exec rm -rf -- ${quoteAll(names)}
+`;
+}
+
+// Deletes, then reports anything still there as "permission denied".
+function deleteScript(dir, names) {
+    return `
+cd -- ${shellQuote(dir)} 2>/dev/null || exit ${NOT_FOUND}
+rm -rf -- ${quoteAll(names)} 2>/dev/null
+for n in ${quoteAll(names)}; do
+    if [ -e "$n" ] || [ -L "$n" ]; then exit ${NO_PERMISSION}; fi
+done
+exit 0
+`;
+}
+
+// Like remote(), but the script reads data on stdin. With sudo the password
+// comes first, on its own line: the shell reads it, checks it with sudo -v,
+// and the script then runs under sudo -n with the rest of stdin.
+function remoteWithInput(script, sudo) {
+    const inner = `sh -c ${shellQuote(script)} sh "$HOME"`;
+    if (!sudo) return `sh -c ${shellQuote(inner)}`;
+    const outer = `IFS= read -r pw
+if [ "$(id -u)" -eq 0 ]; then exec ${inner}; fi
+printf '%s\\n' "$pw" | sudo -S -p '' -v 2>/dev/null || exit ${SUDO_FAILED}
+exec sudo -n ${inner}`;
+    return `sh -c ${shellQuote(outer)}`;
+}
+
 // Prints "OK <size>\n", then the file (or its first `limit` bytes).
 function readScript(path, limit) {
     return `
@@ -159,7 +285,8 @@ function contentDisposition(name) {
 
 module.exports = function filesRouter({ hostSpawn }) {
     // Runs `command` on the host and collects its output.
-    function capture(command, maxBytes) {
+    // timeoutMs 0: no time limit (copies can take a while).
+    function capture(command, maxBytes, timeoutMs = TIMEOUT_MS) {
         return new Promise((resolve) => {
             const proc = hostSpawn(command);
             const chunks = [];
@@ -169,7 +296,7 @@ module.exports = function filesRouter({ hostSpawn }) {
             let overflow = false;
             let done = false;
 
-            const timer = setTimeout(() => { timedOut = true; killGroup(proc); }, TIMEOUT_MS);
+            const timer = timeoutMs ? setTimeout(() => { timedOut = true; killGroup(proc); }, timeoutMs) : null;
             const finish = (code) => {
                 if (done) return;
                 done = true;
@@ -224,7 +351,8 @@ module.exports = function filesRouter({ hostSpawn }) {
 
     const router = express.Router();
     router.use(access.requirePermission('files'));
-    router.use(access.requireServer); // only servers the user's groups allow
+    // Only servers the user's groups allow (/transfer checks both of its own).
+    router.use((req, res, next) => req.path === '/transfer' ? next() : access.requireServer(req, res, next));
 
     router.post('/list', handle(async (req, res) => {
         const { sudo, path, command } = request(req.body, true);
@@ -302,6 +430,155 @@ module.exports = function filesRouter({ hostSpawn }) {
         // The browser gave up (or navigated away): stop reading the file.
         res.on('close', () => {
             if (proc.exitCode === null && proc.signalCode === null) killGroup(proc);
+        });
+    }));
+
+    // POST /files/delete { ...login, sudo, dir, names } -> { ok: true }
+    router.post('/delete', access.requirePermission('filesWrite'), handle(async (req, res) => {
+        const login = requireSshLogin(req.body);
+        const sudo = req.body?.sudo === true;
+        const dir = cleanPath(req.body?.dir);
+        const names = cleanNames(req.body?.names);
+        console.log(`${req.user.username}: delete ${names.length} item${names.length === 1 ? '' : 's'} in ${login.ipAddress}:${dir}`);
+        const result = await capture(sshExec(login, remote(deleteScript(dir, names), sudo), sudo), 64 * 1024, 0);
+        if (result.code === 0) return res.json({ ok: true });
+        if (result.code === NOT_FOUND) return res.status(400).json({ error: "That folder doesn't exist any more. Refresh and try again." });
+        if (result.code === NO_PERMISSION) {
+            return res.status(400).json({
+                error: sudo
+                    ? "Some of those couldn't be deleted, even with sudo."
+                    : "Some of those couldn't be deleted: permission denied. Log in again with sudo to delete them.",
+            });
+        }
+        fail(res, result, 'delete', sudo);
+    }));
+
+    // POST /files/transfer { from:{...login, sudo, dir}, to: {...login, sudo, dir}, names, mode: 'copy'|'move' }
+    // Streams NDJSON: { total } once the size is known, { done } as bytes go
+    // across, then { ok: true } or { error, loginFailed?, side?, output?, exitCode? }.
+    router.post('/transfer', access.requirePermission('filesWrite'), handle(async (req, res) => {
+        const body = req.body || {};
+        const from = { login: requireSshLogin(body.from), sudo: body.from?.sudo === true, dir: cleanPath(body.from?.dir) };
+        const to = { login: requireSshLogin(body.to), sudo: body.to?.sudo === true, dir: cleanPath(body.to?.dir) };
+        const names = cleanNames(body.names);
+        const mode = body.mode === 'move' ? 'move' : 'copy';
+
+        const denied = access.deniedTarget(req.user, { ips: [from.login.ipAddress, to.login.ipAddress] });
+        if (denied) return res.status(403).json({ error: access.noServerAccess(denied) });
+
+        const label = `${names.length} item${names.length === 1 ? '' : 's'} from ${from.login.ipAddress}:${from.dir} to ${to.login.ipAddress}:${to.dir}`;
+        console.log(`${req.user.username}: ${mode} ${label}`);
+
+        res.setHeader('Content-Type', 'application/x-ndjson');
+        res.setHeader('Cache-Control', 'no-cache');
+        const send = (line) => { if (!res.writableEnded) res.write(JSON.stringify(line) + '\n'); };
+        const finish = (line) => { send(line); if (!res.writableEnded) res.end(); };
+
+        // An exit code -> the line to send. Unknown codes are ssh/sudo login trouble.
+        const failure = (code, stderr, side, sudo, timedOut) => {
+            if (timedOut) return { error: 'The server took too long to answer.', side };
+            const message = transferError(code, sudo, side);
+            if (message) return { error: message, side };
+            if (code === SUDO_FAILED) return { error: "sudo didn't accept the password.", loginFailed: true, side };
+            return {
+                error: "Couldn't connect to the server.",
+                loginFailed: true,
+                side,
+                output: stderr.replace(/^SIZE \d+\n?/m, '').trim(),
+                exitCode: code,
+            };
+        };
+
+        // Same server: one cp/mv there.
+        if (from.login.ipAddress === to.login.ipAddress) {
+            send({ total: null });
+            const result = await capture(sshExec(from.login, remote(localScript(from.dir, to.dir, names, mode), from.sudo), from.sudo), 64 * 1024, 0);
+            if (result.code !== 0) return finish(failure(result.code, result.stderr, 'to', from.sudo, result.timedOut));
+            return finish({ ok: true });
+        }
+
+        // Between servers: tar on one, piped through here into tar on the other.
+        const unpackSsh = sshExec(to.login, remoteWithInput(unpackScript(to.dir, names), to.sudo), 'stream');
+        const pack = hostSpawn(sshExec(from.login, remote(packScript(from.dir, names), from.sudo), from.sudo));
+        const unpack = hostSpawn(unpackSsh);
+        let packCode;
+        let unpackCode;
+        let packErr = '';
+        let unpackErr = '';
+        let sent = 0;
+        let lastReport = 0;
+        let ended = false;
+        let failedFirst = null; // 'from' | 'to': which end went wrong (the other one is then stopped)
+
+        unpack.stdin.on('error', () => { /* it exited early; its exit code says why */ });
+        if (to.sudo) unpack.stdin.write(`${to.login.password}\n`);
+
+        pack.stderr.on('data', (data) => {
+            if (packErr.length < 16384) packErr += data;
+            const size = /^SIZE (\d+)$/m.exec(packErr);
+            if (size && !pack.sizeSent) {
+                pack.sizeSent = true;
+                send({ total: Number(size[1]) });
+            }
+        });
+        unpack.stderr.on('data', (data) => { if (unpackErr.length < 16384) unpackErr += data; });
+        unpack.stdout.resume();
+
+        pack.stdout.on('data', (chunk) => {
+            sent += chunk.length;
+            if (!unpack.stdin.write(chunk)) {
+                pack.stdout.pause();
+                unpack.stdin.once('drain', () => pack.stdout.resume());
+            }
+            const now = Date.now();
+            if (now - lastReport > 400) {
+                lastReport = now;
+                send({ done: sent });
+            }
+        });
+        pack.stdout.on('end', () => unpack.stdin.end());
+
+        const settle = async () => {
+            if (ended || packCode === undefined || unpackCode === undefined) return;
+            ended = true;
+            if (failedFirst === 'from') return finish(failure(packCode, packErr, 'from', from.sudo));
+            if (failedFirst === 'to') return finish(failure(unpackCode, unpackErr, 'to', to.sudo));
+            send({ done: sent });
+            if (mode === 'move') {
+                const removed = await capture(sshExec(from.login, remote(removeScript(from.dir, names), from.sudo), from.sudo), 64 * 1024, 0);
+                if (removed.code !== 0) {
+                    return finish({ error: "Copied, but couldn't remove the originals, so they're on both servers now.", side: 'from' });
+                }
+            }
+            console.log(`${req.user.username}: finished ${mode} of ${label}`);
+            finish({ ok: true });
+        };
+
+        pack.on('error', (err) => { packErr += err.message; });
+        unpack.on('error', (err) => { unpackErr += err.message; });
+        pack.on('close', (code) => {
+            packCode = code;
+            if (code !== 0 && !failedFirst) {
+                failedFirst = 'from';
+                killGroup(unpack); // don't leave half a copy being written
+            }
+            settle();
+        });
+        unpack.on('close', (code) => {
+            unpackCode = code;
+            if (code !== 0 && !failedFirst) {
+                failedFirst = 'to';
+                killGroup(pack);
+            }
+            settle();
+        });
+
+        // The browser went away: stop both ends.
+        res.on('close', () => {
+            if (ended) return;
+            ended = true;
+            killGroup(pack);
+            killGroup(unpack);
         });
     }));
 
