@@ -1,6 +1,12 @@
 import {NavLink} from "react-router";
 import '../styles/navbar-styles.css'
 import Logo from "./logo.jsx";
+import UpdateNotice, {REFRESH_EVENT} from "./update-notice.jsx";
+
+const VERSION = import.meta.env.VITE_OUTPOST_VERSION
+const BUILT = new Date(import.meta.env.VITE_OUTPOST_BUILT).toLocaleString(undefined, {
+    month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+})
 
 const LINKS = [
     {to: '/', label: 'Home', end: true},
@@ -9,6 +15,10 @@ const LINKS = [
 ]
 
 function Navbar({user, onSignOut, onRefresh, refreshing}) {
+    function refresh() {
+        onRefresh()
+        window.dispatchEvent(new Event(REFRESH_EVENT)) // also re-checks for updates
+    }
 
     async function toggleFullscreen() {
         const el = document.documentElement
@@ -31,6 +41,7 @@ function Navbar({user, onSignOut, onRefresh, refreshing}) {
                 <div className={'navbar-brand'}>
                     <Logo/>
                     <span>OUTPOST</span>
+                    {VERSION && <span className={'navbar-version'} title={`Outpost v${VERSION}, built ${BUILT}`}>v{VERSION}</span>}
                 </div>
 
                 <nav className={'navbar-links'}>
@@ -45,8 +56,9 @@ function Navbar({user, onSignOut, onRefresh, refreshing}) {
                 </nav>
 
                 <div className={'navbar-actions'}>
+                    <UpdateNotice/>
                     <button className={'btn-ghost navbar-fullscreen'} onClick={toggleFullscreen}>Fullscreen</button>
-                    <button className={'btn-ghost'} onClick={onRefresh} disabled={refreshing}>
+                    <button className={'btn-ghost'} onClick={refresh} disabled={refreshing}>
                         {refreshing ? 'Refreshing…' : 'Refresh'}
                     </button>
                     <div className={'navbar-user'}>

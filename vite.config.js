@@ -3,6 +3,7 @@ import babel from '@rolldown/plugin-babel'
 import { defineConfig } from 'vite'
 import process from 'node:process'
 import config from './config.json' with { type: 'json' }
+import pkg from './package.json' with { type: 'json' }
 
 // Where /api is forwarded during `npm run dev` / `vite preview`.
 // Defaults to the backend on your server (config.json); override with
@@ -18,6 +19,11 @@ const apiProxy = {
 
 // https://vite.dev/config/
 export default defineConfig({
+  // The version shown in the navbar (from package.json) and when it was built.
+  define: {
+    'import.meta.env.VITE_OUTPOST_VERSION': JSON.stringify(pkg.version),
+    'import.meta.env.VITE_OUTPOST_BUILT': JSON.stringify(new Date().toISOString()),
+  },
   plugins: [
     react(),
     babel({ presets: [reactCompilerPreset()] })

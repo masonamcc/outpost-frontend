@@ -3,6 +3,8 @@ import {createPortal} from "react-dom";
 import Keyboard from 'react-simple-keyboard'
 import 'react-simple-keyboard/build/css/index.css'
 import {executeOnTerminal} from "../scripts/server-scripts.js";
+import {save} from "../scripts/database-scripts.js";
+import {processDiscoverResult} from "../scripts/processors/discoverProcessor.js";
 
 // Values come from shell output as strings; anything non-numeric becomes null.
 function toNumber(value) {
@@ -210,7 +212,88 @@ function StatCard({label, value, unit, detail, percent, loading, neutral}) {
     )
 }
 
-function Home({serverStatus, hostIp, components, handleTerminalOutput}) {
+const newComponentId = () => Date.now()
+
+// Results of a network scan, with an Add button that saves a device to Servers.
+function DiscoverScreen({scan, scanning, onRescan, components, setComponents}) {
+    const [adding, setAdding] = useState(null) // ip being saved
+    const [error, setError] = useState('')
+
+    const savedIps = new Set((components || []).map(c => c.ipAddress))
+
+    async function addDevice(device) {
+        setAdding(device.ip)
+        setError('')
+        const next = [...(components || []), {
+            id: newComponentId(),
+            name: (device.hostname || '').replace(/\.(lan|local|home|lab)$/, '') || device.vendor || device.ip,
+            ipAddress: device.ip,
+            category: '',
+        }]
+        try {
+            await save('components', next)
+            setComponents(next)
+        } catch (err) {
+            console.error(err)
+            setError(`Could not save ${device.ip}`)
+        }
+        setAdding(null)
+    }
+
+    const devices = scan?.devices || []
+
+    return (
+        <div className={'discover-screen flex-column gap-half fade-in'}>
+            <div className={'discover-header'}>
+                <div className={'discover-summary'}>
+                    {scanning
+                        ? <span>Scanning {scan?.subnet || 'the local network'}… this takes a few seconds</span>
+                        : scan?.error
+                            ? <span className={'warning'}>{scan.error}</span>
+                            : <span>
+                                <strong>{devices.length}</strong> device{devices.length === 1 ? '' : 's'} on <span className={'mono'}>{scan?.subnet}</span>
+                                {scan?.iface && <span className={'stat-detail'}> · {scan.iface}</span>}
+                              </span>}
+                </div>
+                <button className={'button-small'} onClick={onRescan} disabled={scanning}>
+                    {scanning ? 'Scanning…' : 'Rescan'}
+                </button>
+            </div>
+
+            {error && <p className={'warning'}>{error}</p>}
+
+            <div className={'discover-list'}>
+                {scanning && devices.length === 0 && [0, 1, 2].map(i => (
+                    <div key={i} className={'discover-item'}><span className={'skeleton'}/></div>
+                ))}
+
+                {devices.map(device => (
+                    <div key={device.ip} className={'discover-item'}>
+                        <span className={'discover-ip mono'}>{device.ip}</span>
+                        <span className={'discover-name'} title={device.vendor || undefined}>
+                            {device.hostname || device.vendor || <span className={'stat-detail'}>Unknown device</span>}
+                            {device.hostname && device.vendor && <span className={'stat-detail'}> · {device.vendor}</span>}
+                        </span>
+                        <span className={'discover-mac mono stat-detail'}
+                              title={device.privateMac ? 'Randomized (private) MAC address, usually a phone or laptop' : undefined}>
+                            {device.mac || '—'}{device.privateMac && ' · private'}
+                        </span>
+                        {device.isSelf
+                            ? <span className={'discover-tag'}>This server</span>
+                            : savedIps.has(device.ip)
+                                ? <span className={'discover-tag'}>Saved</span>
+                                : <button className={'button-small'} onClick={() => addDevice(device)}
+                                          disabled={adding !== null}>
+                                    {adding === device.ip ? 'Adding…' : 'Add'}
+                                  </button>}
+                    </div>
+                ))}
+            </div>
+        </div>
+    )
+}
+
+function Home({serverStatus, hostIp, components, setComponents, handleTerminalOutput}) {
 
     const [value, setValue] = useState('')
     const [show, setShow] = useState(false)
@@ -218,6 +301,8 @@ function Home({serverStatus, hostIp, components, handleTerminalOutput}) {
     const [screen, setScreen] = useState('home')
 
     const [cifsInstalled, setCifsInstalled] = useState(null) // null = still checking
+    const [scan, setScan] = useState(null)
+    const [scanning, setScanning] = useState(false)
 
     // Screen names, e.g. ['home', 'mount']. The last one is the current screen.
     const [breadcrumb, setBreadcrumb] = useState(['home'])
@@ -237,6 +322,27 @@ function Home({serverStatus, hostIp, components, handleTerminalOutput}) {
         // Streams into the terminal panel and gives back the full output.
         const output = await handleTerminalOutput(response)
         setCifsInstalled(output.split('\n').some(line => line.includes('mount.cifs')))
+    }
+
+    const runDiscover = async function () {
+        setScanning(true)
+        try {
+            const response = await executeOnTerminal('discoverDevices')
+            const output = await handleTerminalOutput(response)
+            const result = processDiscoverResult(output)
+            if (!result.error && !result.subnet) result.error = 'Scan failed. See the terminal for details.'
+            setScan(result)
+        } catch (err) {
+            console.error(err)
+            setScan(prev => ({...prev, devices: prev?.devices || [], error: 'Scan failed. Is the Outpost backend running?'}))
+        }
+        setScanning(false)
+    }
+
+    const beginDiscover = function () {
+        setScreen('discover')
+        updateBreadcrumb('discover')
+        if (!scanning) runDiscover()
     }
 
     const updateBreadcrumb = function(crumbName) {
@@ -333,9 +439,14 @@ function Home({serverStatus, hostIp, components, handleTerminalOutput}) {
 
                 {screen === 'home' &&
                     <div className={'grid fullwidth has-4-col gap-half home-grid fade-in'}>
-                        <button>
+                        <button onClick={beginDiscover} className={'discover-tile'}>
+                            <svg className={'tile-icon'} width={'22'} height={'22'} viewBox={'0 0 24 24'} fill={'none'}
+                                 stroke={'currentColor'} strokeWidth={'2'} strokeLinecap={'round'} aria-hidden={'true'}>
+                                <circle cx={'12'} cy={'12'} r={'2'}/>
+                                <path d={'M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14'}/>
+                            </svg>
                             <label>
-                                CONFIG
+                                DISCOVER
                             </label>
                         </button>
                         <button>
@@ -378,6 +489,16 @@ function Home({serverStatus, hostIp, components, handleTerminalOutput}) {
                             </label>
                         </button>
                     </div>
+                }
+
+                {screen === 'discover' &&
+                    <DiscoverScreen
+                        scan={scan}
+                        scanning={scanning}
+                        onRescan={runDiscover}
+                        components={components}
+                        setComponents={setComponents}
+                    />
                 }
 
                 {screen === 'mount' &&
