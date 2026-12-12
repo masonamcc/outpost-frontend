@@ -10,11 +10,16 @@ import {executeOnTerminal} from "./scripts/server-scripts.js";
 import Login from "./pages/login.jsx";
 import {getCurrentUser, signOut, SIGNED_OUT_EVENT} from "./scripts/api.js";
 import {load} from "./scripts/database-scripts.js";
+import {can} from "./scripts/access.js";
 
 function App() {
 
-  // undefined = still checking the saved session, null = signed out
+  // undefined = still checking the saved session, null = signed out.
+  // Otherwise { username, isAdmin, groups, permissions } from /auth/me.
   const [user, setUser] = useState(undefined)
+
+  // Re-reads the account (e.g. after an admin changes groups).
+  const refreshUser = () => getCurrentUser().then(setUser).catch(() => setUser(null))
 
   useEffect(() => {
     getCurrentUser()
@@ -27,9 +32,9 @@ function App() {
   }, []);
 
   if (user === undefined) return null
-  if (user === null) return <Login onSignedIn={setUser}/>
+  if (user === null) return <Login onSignedIn={refreshUser}/>
 
-  return <Dashboard user={user}/>
+  return <Dashboard user={user} refreshUser={refreshUser}/>
 }
 
 // Reads the whole streamed /run response as text.
@@ -70,7 +75,19 @@ async function fetchHostInfo() {
   }
 }
 
-function Dashboard({user}) {
+// Shown in place of a page the user's groups don't include.
+function NoAccess() {
+  return (
+    <div className={'page'}>
+      <div className={'card'}>
+        <h2 className={'card-title'}>No access</h2>
+        <p>Your account doesn't have access to this page. Ask an admin to add it to your group.</p>
+      </div>
+    </div>
+  )
+}
+
+function Dashboard({user, refreshUser}) {
 
   const terminalRef = useRef(null)
 
@@ -90,8 +107,11 @@ function Dashboard({user}) {
   }
   const [components, setComponents] = useState([])
 
+  const canSeeStats = can(user, 'dashboard')
+
   function loadAll() {
-    const status = fetchServerStatus()
+    // Without the "Server stats" feature, the stats aren't requested at all.
+    const status = !canSeeStats ? Promise.resolve() : fetchServerStatus()
       .then(setServerStatus)
       .catch(e => {
         console.error('fetchServerStatus error', e)
@@ -155,7 +175,7 @@ function Dashboard({user}) {
     terminalRef.current?.scrollTo(0, terminalRef.current.scrollHeight)
   }, [terminalOutput])
 
-  const shared = {components, setComponents, handleTerminalOutput, appendTerminal}
+  const shared = {user, components, setComponents, handleTerminalOutput, appendTerminal}
 
   return (
     <div className={'app-shell'}>
@@ -166,8 +186,8 @@ function Dashboard({user}) {
         <div className={'workspace-main'}>
           <Routes>
             <Route path="/" element={<Home serverStatus={serverStatus} hostIp={hostIp} {...shared}/>} />
-            <Route path="/settings" element={<Settings user={user} onSignOut={signOut} appendTerminal={appendTerminal}/>} />
-            <Route path="/servers" element={<Servers hostIp={hostIp} {...shared}/>} />
+            <Route path="/settings" element={<Settings user={user} refreshUser={refreshUser} onSignOut={signOut} appendTerminal={appendTerminal}/>} />
+            <Route path="/servers" element={can(user, 'servers', 'ssh') ? <Servers hostIp={hostIp} {...shared}/> : <NoAccess/>} />
           </Routes>
         </div>
 

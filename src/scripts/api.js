@@ -56,12 +56,29 @@ export async function getAuthStatus() {
     return response.json()
 }
 
-// Returns the signed-in username, or null if there's no valid session.
+// The signed-in user, or null if there's no valid session:
+// { username, isAdmin, groups: [names], permissions: [feature keys] }
 export async function getCurrentUser() {
     if (!getToken()) return null
     const response = await apiFetch('/auth/me')
     if (!response.ok) return null
-    return (await response.json()).username
+    return response.json()
+}
+
+// Runs a named command on the server (see the backend's actions.js). The
+// backend checks the user's groups first and answers 403 if they can't. The
+// response streams the command's output, ending with "[exit code: N]".
+export function runAction(name, params = {}) {
+    return apiFetch(`/action/${encodeURIComponent(name)}`, {
+        method: 'POST',
+        body: JSON.stringify({params}),
+    })
+}
+
+// Reads an error message from a JSON error response.
+export async function errorMessage(response, fallback = 'Something went wrong') {
+    const data = await response.json().catch(() => ({}))
+    return data.error || `${fallback} (HTTP ${response.status})`
 }
 
 export const register = (username, password, setupCode) =>

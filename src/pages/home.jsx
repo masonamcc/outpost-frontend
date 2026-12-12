@@ -3,6 +3,8 @@ import {createPortal} from "react-dom";
 import Keyboard from 'react-simple-keyboard'
 import 'react-simple-keyboard/build/css/index.css'
 import {executeOnTerminal} from "../scripts/server-scripts.js";
+import {runAction} from "../scripts/api.js";
+import {can} from "../scripts/access.js";
 import {save} from "../scripts/database-scripts.js";
 import {processDiscoverResult} from "../scripts/processors/discoverProcessor.js";
 import WakeScreen from "./wake-screen.jsx";
@@ -296,7 +298,13 @@ function DiscoverScreen({scan, scanning, onRescan, components, setComponents}) {
     )
 }
 
-function Home({serverStatus, hostIp, components, setComponents, handleTerminalOutput}) {
+// Title for a tile the user's groups don't include.
+const NO_ACCESS = "Your account doesn't have access to this. Ask an admin."
+
+function Home({user, serverStatus, hostIp, components, setComponents, handleTerminalOutput}) {
+
+    const canSeeStats = can(user, 'dashboard')
+
 
     const [value, setValue] = useState('')
     const [show, setShow] = useState(false)
@@ -321,7 +329,7 @@ function Home({serverStatus, hostIp, components, setComponents, handleTerminalOu
         setScreen('mount')
         updateBreadcrumb('mount')
         setCifsInstalled(null)
-        const response = await executeOnTerminal('custom', 'which mount.cifs')
+        const response = await runAction('mountCheck')
         // Streams into the terminal panel and gives back the full output.
         const output = await handleTerminalOutput(response)
         setCifsInstalled(output.split('\n').some(line => line.includes('mount.cifs')))
@@ -384,16 +392,20 @@ function Home({serverStatus, hostIp, components, setComponents, handleTerminalOu
                         <p className={'eyebrow'}>Host IP</p>
                         <h1 className={'mono'}>{hostIp || '—'}</h1>
                     </div>
-                    <StatusBadge serverStatus={serverStatus}/>
+                    {canSeeStats && <StatusBadge serverStatus={serverStatus}/>}
                 </div>
 
-                {offline && (
+                {canSeeStats && offline && (
                     <div className={'alert'}>
                         Couldn't load server stats. Make sure the Outpost backend is running, then press Refresh.
                     </div>
                 )}
 
-                <section className={'stat-grid'}>
+                {!canSeeStats && (
+                    <p className={'stat-detail'}>Server stats aren't included in your account's access.</p>
+                )}
+
+                {canSeeStats && <section className={'stat-grid'}>
                     <StatCard
                         label={'CPU'}
                         loading={loading}
@@ -427,7 +439,7 @@ function Home({serverStatus, hostIp, components, setComponents, handleTerminalOu
                         neutral
                         detail={total !== null ? `${total} total` : 'Docker containers'}
                     />
-                </section>
+                </section>}
             </div>
 
             <section className={'card flex-column gap-1 home-actions'}>
@@ -447,7 +459,8 @@ function Home({serverStatus, hostIp, components, setComponents, handleTerminalOu
 
                 {screen === 'home' &&
                     <div className={'grid fullwidth has-4-col gap-half home-grid fade-in'}>
-                        <button onClick={beginDiscover} className={'discover-tile'}>
+                        <button onClick={beginDiscover} className={'discover-tile'}
+                                disabled={!can(user, 'discover')} title={can(user, 'discover') ? undefined : NO_ACCESS}>
                             <svg className={'tile-icon'} width={'22'} height={'22'} viewBox={'0 0 24 24'} fill={'none'}
                                  stroke={'currentColor'} strokeWidth={'2'} strokeLinecap={'round'} aria-hidden={'true'}>
                                 <circle cx={'12'} cy={'12'} r={'2'}/>
@@ -457,7 +470,8 @@ function Home({serverStatus, hostIp, components, setComponents, handleTerminalOu
                                 DISCOVER
                             </label>
                         </button>
-                        <button onClick={beginWake} className={'discover-tile'}>
+                        <button onClick={beginWake} className={'discover-tile'}
+                                disabled={!can(user, 'wake', 'wol')} title={can(user, 'wake', 'wol') ? undefined : NO_ACCESS}>
                             <svg className={'tile-icon'} width={'22'} height={'22'} viewBox={'0 0 24 24'} fill={'none'}
                                  stroke={'currentColor'} strokeWidth={'2'} strokeLinecap={'round'} aria-hidden={'true'}>
                                 <path d={'M12 3v8'}/>
@@ -494,6 +508,8 @@ function Home({serverStatus, hostIp, components, setComponents, handleTerminalOu
                         </button>
                         <button
                             onClick={beginMount}
+                            disabled={!can(user, 'mount')}
+                            title={can(user, 'mount') ? undefined : NO_ACCESS}
                         >
                             <label>
                                 mount
@@ -516,6 +532,7 @@ function Home({serverStatus, hostIp, components, setComponents, handleTerminalOu
 
                 {screen === 'wake' &&
                     <WakeScreen
+                        user={user}
                         components={components}
                         setComponents={setComponents}
                         hostIp={hostIp}

@@ -5,6 +5,7 @@ import {useState} from "react";
 import Keyboard from 'react-simple-keyboard'
 import {processPingResults} from "../scripts/processors/pingResultProcessor.js";
 import {save} from "../scripts/database-scripts.js";
+import {can} from "../scripts/access.js";
 
 function ServerIcon() {
     return (
@@ -43,7 +44,11 @@ const SCREEN_TITLES = {
     edit: 'Edit server',
 }
 
-function Servers({hostIp, components, setComponents, handleTerminalOutput}) {
+function Servers({user, hostIp, components, setComponents, handleTerminalOutput}) {
+
+    // "Manage servers" covers add/remove/ping; "SSH to servers" the SSH button.
+    const canManage = can(user, 'servers')
+    const canSsh = can(user, 'ssh')
 
     const [screen, setScreen] = useState('overview')
     const [errorMessage, setErrorMessage] = useState('')
@@ -191,10 +196,10 @@ function Servers({hostIp, components, setComponents, handleTerminalOutput}) {
                         className={screen === 'overview' ? 'active-tab' : ''}
                         onClick={() => setScreenName('overview')}
                     >Overview</button>
-                    <button
+                    {canManage && <button
                         className={'btn-primary'}
                         onClick={() => setScreenName('addServer')}
-                    >Add Server</button>
+                    >Add Server</button>}
                 </div>
             </div>
 
@@ -232,11 +237,11 @@ function Servers({hostIp, components, setComponents, handleTerminalOutput}) {
                             ))}
                         </div>
                         :
-                        <p className={'stat-detail'}>No servers saved yet. Use Add Server to add one.</p>
+                        <p className={'stat-detail'}>No servers saved yet.{canManage && ' Use Add Server to add one.'}</p>
                     )
                 }
 
-                {screen === 'addServer' &&
+                {screen === 'addServer' && canManage &&
                     <div className={'flex-column gap-1 fade-in'}>
                         <div className={'grid has-2-col gap-1 form-grid'}>
                             <label>
@@ -306,23 +311,23 @@ function Servers({hostIp, components, setComponents, handleTerminalOutput}) {
                             {errorMessage && <p className={'auth-error'}>{errorMessage}</p>}
                         </div>
                         <div className={'flex-column gap-half'}>
-                            <button
+                            {canSsh && <button
                                 onClick={() => modalControl(true, 'ssh', componentToEdit)}
                             >
                                 SSH
-                            </button>
-                            <button
+                            </button>}
+                            {canManage && <button
                                 onClick={() => callPingServer(componentToEdit.ipAddress)}
                                 disabled={waiting}
                             >
                                 Ping
-                            </button>
-                            <button
+                            </button>}
+                            {canManage && <button
                                 className={'warning'}
                                 onClick={() => modalControl(true, 'remove', componentToEdit)}
                             >
                                 Remove
-                            </button>
+                            </button>}
                         </div>
                     </div>
                 }

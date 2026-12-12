@@ -1621,3 +1621,240 @@ button.active-tab {
         gap: 0.6rem;
     }
 }
+
+/* ---------- Users & groups (Settings, admins) ---------- */
+
+.user-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+}
+
+.user-row-main {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.user-row-main .avatar {
+    flex-shrink: 0;
+    text-transform: uppercase;
+}
+
+.user-row-name {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+    color: var(--text-h);
+}
+
+.user-row-groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+
+.user-row-notice {
+    margin: 0;
+    color: var(--success);
+    font-size: 0.8rem;
+}
+
+.group-tag {
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    background: var(--accent-bg);
+    color: var(--accent);
+    font-size: 0.7rem;
+}
+
+.user-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+}
+
+.user-row .user-form {
+    padding: 0.75rem 0 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+}
+
+.user-form-label {
+    color: var(--text-h);
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.password-input {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.group-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.group-chip {
+    padding: 0.35rem 0.8rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text);
+    font-size: 0.85rem;
+}
+
+.group-chip.is-on {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--accent);
+}
+
+/* Feature x group grid. Scrolls sideways when there are many groups. */
+.access-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.access-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+}
+
+.access-table th,
+.access-table td {
+    padding: 0.55rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+    font-weight: 400;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.access-table tbody tr:last-child > * {
+    border-bottom: 0;
+}
+
+.access-table thead th {
+    background: var(--surface-2);
+    vertical-align: bottom;
+}
+
+.access-table th[scope='row'],
+.access-table .access-feature-head {
+    min-width: 13rem;
+    text-align: left;
+}
+
+.access-table th[scope='row'] > span {
+    display: block;
+}
+
+.access-feature-head {
+    color: var(--muted);
+    font-size: 0.75rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.access-feature-name,
+.access-group-name {
+    color: var(--text-h);
+    font-weight: 500;
+}
+
+.access-group-head {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    min-width: 7rem;
+}
+
+.access-group-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.access-group-actions .button-small {
+    padding: 0.15rem 0.4rem;
+    font-size: 0.75rem;
+}
+
+.access-group-actions .access-delete {
+    color: var(--danger);
+}
+
+.access-rename {
+    display: flex;
+    gap: 0.3rem;
+}
+
+.access-rename input {
+    min-width: 6rem;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.8rem;
+}
+
+.access-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 1.5px solid var(--border-strong);
+    border-radius: 6px;
+    background: transparent;
+}
+
+.access-check svg {
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: transparent;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.access-check.is-on {
+    border-color: var(--accent);
+    background: var(--accent);
+}
+
+.access-check.is-on svg {
+    stroke: #fff;
+}
+
+/* Admins: on and locked. */
+.access-check.is-on:disabled {
+    opacity: 0.55;
+}
+
+@media (max-width: 720px) {
+    .access-table th[scope='row'] .stat-detail {
+        display: none;
+    }
+
+    .access-table th[scope='row'],
+    .access-table .access-feature-head {
+        min-width: 8rem;
+    }
+}

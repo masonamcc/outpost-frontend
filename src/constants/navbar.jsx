@@ -2,16 +2,18 @@ import {NavLink} from "react-router";
 import '../styles/navbar-styles.css'
 import Logo from "./logo.jsx";
 import UpdateNotice, {REFRESH_EVENT} from "./update-notice.jsx";
+import {can} from "../scripts/access.js";
 
 const VERSION = import.meta.env.VITE_OUTPOST_VERSION
 const BUILT = new Date(import.meta.env.VITE_OUTPOST_BUILT).toLocaleString(undefined, {
     month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
 })
 
+// `features`: shown only to users with one of them.
 const LINKS = [
     {to: '/', label: 'Home', end: true},
     {to: '/settings', label: 'Settings'},
-    {to: '/servers', label: 'Servers'},
+    {to: '/servers', label: 'Servers', features: ['servers', 'ssh']},
 ]
 
 function Navbar({user, onSignOut, onRefresh, refreshing}) {
@@ -45,7 +47,7 @@ function Navbar({user, onSignOut, onRefresh, refreshing}) {
                 </div>
 
                 <nav className={'navbar-links'}>
-                    {LINKS.map(link => (
+                    {LINKS.filter(link => !link.features || can(user, ...link.features)).map(link => (
                         <NavLink
                             key={link.to}
                             to={link.to}
@@ -56,14 +58,14 @@ function Navbar({user, onSignOut, onRefresh, refreshing}) {
                 </nav>
 
                 <div className={'navbar-actions'}>
-                    <UpdateNotice/>
+                    {can(user, 'updates') && <UpdateNotice/>}
                     <button className={'btn-ghost navbar-fullscreen'} onClick={toggleFullscreen}>Fullscreen</button>
                     <button className={'btn-ghost'} onClick={refresh} disabled={refreshing}>
                         {refreshing ? 'Refreshing…' : 'Refresh'}
                     </button>
                     <div className={'navbar-user'}>
-                        <span className={'avatar'}>{user?.[0]}</span>
-                        <span className={'navbar-username'}>{user}</span>
+                        <span className={'avatar'}>{user?.username?.[0]}</span>
+                        <span className={'navbar-username'}>{user?.username}</span>
                     </div>
                     <button onClick={onSignOut}>Sign out</button>
                 </div>

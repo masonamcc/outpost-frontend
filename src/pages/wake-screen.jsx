@@ -1,7 +1,8 @@
 import {useEffect, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 import {save} from "../scripts/database-scripts.js";
-import {deviceStatusCommand, isPrivateMac, normalizeMac, runOnServer, wakeCommand, wolCommand} from "../scripts/wol-scripts.js";
+import {deviceStatus, isPrivateMac, normalizeMac, wakeDevice, wolAction} from "../scripts/wol-scripts.js";
+import {can} from "../scripts/access.js";
 import {processDeviceStatus, processWakeResult, processWolResult} from "../scripts/processors/wolProcessor.js";
 
 // After a wake packet, ping the device every few seconds for this long.
@@ -59,7 +60,11 @@ function describeWol(result) {
 
 // Saved devices with a Wake button, plus Check / Turn on, which log in over
 // SSH to read or change the device's Wake-on-LAN setting with ethtool.
-export default function WakeScreen({components, setComponents, hostIp, handleTerminalOutput}) {
+export default function WakeScreen({user, components, setComponents, hostIp, handleTerminalOutput}) {
+    // Wake needs "wake"; Check and Turn on need "wol" (the backend checks too).
+    const canWake = can(user, 'wake')
+    const canWol = can(user, 'wol')
+
     const [status, setStatus] = useState({}) // ip -> {online, mac}
     const [checkingStatus, setCheckingStatus] = useState(true)
     const [busy, setBusy] = useState({}) // id -> 'waking' | 'check' | 'enable'
@@ -97,7 +102,7 @@ export default function WakeScreen({components, setComponents, hostIp, handleTer
     async function refreshStatus() {
         const list = (componentsRef.current || []).filter(c => c.ipAddress)
         try {
-            const response = await runOnServer(deviceStatusCommand(list.map(c => c.ipAddress)))
+            const response = await deviceStatus(list.map(c => c.ipAddress))
             const result = processDeviceStatus(await response.text())
             if (!mounted.current) return
             setStatus(result)
@@ -128,7 +133,7 @@ export default function WakeScreen({components, setComponents, hostIp, handleTer
         setBusyFor(keyOf(device), 'waking')
         setMessage(keyOf(device), 'Sending the wake packet…')
         try {
-            const output = await handleTerminalOutput(await runOnServer(wakeCommand(device.macAddress)))
+            const output = await handleTerminalOutput(await wakeDevice(device.macAddress))
             const result = processWakeResult(output)
             if (!result.sent) {
                 setMessage(keyOf(device), result.error, 'bad')
@@ -139,7 +144,7 @@ export default function WakeScreen({components, setComponents, hostIp, handleTer
                 if (!mounted.current) return
                 const seconds = Math.round((Date.now() - started) / 1000)
                 setMessage(keyOf(device), `Packet sent. Waiting for it to come online… ${seconds} s`)
-                const response = await runOnServer(deviceStatusCommand([device.ipAddress]))
+                const response = await deviceStatus([device.ipAddress])
                 const result = processDeviceStatus(await response.text())[device.ipAddress]
                 if (result?.online) {
                     setStatus(prev => ({...prev, [device.ipAddress]: result}))
@@ -173,7 +178,7 @@ export default function WakeScreen({components, setComponents, hostIp, handleTer
         setBusyFor(keyOf(device), mode)
         setMessage(keyOf(device), mode === 'enable' ? 'Turning Wake-on-LAN on…' : 'Checking Wake-on-LAN…')
         try {
-            const output = await handleTerminalOutput(await runOnServer(wolCommand(mode, creds)))
+            const output = await handleTerminalOutput(await wolAction(mode, creds))
             const result = processWolResult(output)
             if (!result.iface) {
                 setMessage(keyOf(device), result.error, 'bad')
@@ -268,23 +273,23 @@ export default function WakeScreen({components, setComponents, hostIp, handleTer
 
                             <div className={'wake-actions'}>
                                 {!isSelf && <>
-                                    <button className={'button-small'} disabled={!!working}
+                                    {canWol && <button className={'button-small'} disabled={!!working}
                                             title={'Log in over SSH and read its Wake-on-LAN setting. It has to be on.'}
                                             onClick={() => openLogin(device, 'check')}>
                                         {working === 'check' ? 'Checking…' : 'Check'}
-                                    </button>
-                                    {!(device.wol?.status === 'on' && device.wol?.persistent) && device.wol?.status !== 'unsupported' &&
+                                    </button>}
+                                    {canWol && !(device.wol?.status === 'on' && device.wol?.persistent) && device.wol?.status !== 'unsupported' &&
                                         <button className={'button-small'} disabled={!!working}
                                                 title={'Log in over SSH and turn Wake-on-LAN on. It has to be on.'}
                                                 onClick={() => openLogin(device, 'enable')}>
                                             {working === 'enable' ? 'Turning on…' : 'Turn on'}
                                         </button>}
-                                    <button className={'button-small btn-primary'}
+                                    {canWake && <button className={'button-small btn-primary'}
                                             disabled={!!working || !device.macAddress}
                                             title={device.macAddress ? (online ? "It's already online" : 'Send a Wake-on-LAN packet') : 'Add its MAC address first'}
                                             onClick={() => wake(device)}>
                                         {working === 'waking' ? 'Waking…' : 'Wake'}
-                                    </button>
+                                    </button>}
                                 </>}
                             </div>
 
