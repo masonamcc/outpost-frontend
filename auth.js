@@ -10,6 +10,10 @@
 // Without the code, anyone on the network could claim a fresh install and get
 // access to /run (root on the host).
 //
+// Admins can create more accounts and put them in groups (see access.js).
+// Accounts made before groups existed were all the owner's, so on startup any
+// account without groups is put in the Admins group.
+//
 // Passwords are never stored: on registration they're hashed with scrypt and
 // a random salt; on sign-in the entered password is hashed the same way and
 // the hashes are compared in constant time.
@@ -67,6 +71,27 @@ function loadUsers() {
 function saveUsers(users) {
     fs.writeFileSync(USERS_FILE, JSON.stringify(users, null, 2), { mode: 0o600 });
 }
+
+const ADMIN_GROUP = 'admins';
+
+// Accounts from before groups existed: the owner's, so they become admins.
+function migrateUsers() {
+    const users = loadUsers();
+    let changed = false;
+    for (const user of users) {
+        if (!Array.isArray(user.groups)) {
+            user.groups = [ADMIN_GROUP];
+            changed = true;
+            console.log(`Added '${user.username}' to the Admins group`);
+        }
+    }
+    if (changed) saveUsers(users);
+}
+
+migrateUsers();
+
+const findUser = (users, username) =>
+    users.find(u => u.username.toLowerCase() === String(username || '').toLowerCase());
 
 // ---------- one-time setup code ----------
 
@@ -151,6 +176,7 @@ function sign(data) {
 function createToken(username) {
     const payload = Buffer.from(JSON.stringify({
         sub: username,
+        iat: Date.now(),
         exp: Date.now() + TOKEN_TTL_MS,
     })).toString('base64url');
     return `${payload}.${sign(payload)}`;
@@ -172,9 +198,12 @@ function verifyToken(token) {
     }
     if (typeof claims.exp !== 'number' || claims.exp < Date.now()) return null;
 
-    // Token is only valid while the account still exists.
+    // Token is only valid while the account still exists, and only if it was
+    // issued after the password was last reset (a reset signs everyone out).
     const user = loadUsers().find(u => u.username === claims.sub);
-    return user ? { username: user.username } : null;
+    if (!user) return null;
+    if (user.sessionsValidAfter && !(claims.iat >= user.sessionsValidAfter)) return null;
+    return { username: user.username, groups: Array.isArray(user.groups) ? user.groups : [] };
 }
 
 // ---------- validation / rate limiting ----------
@@ -266,7 +295,8 @@ router.post('/register', async (req, res) => {
     if (users.length > 0) {
         return res.status(403).json({ error: 'An account already exists. Sign in instead.' });
     }
-    users.push({ username, passwordHash, createdAt: new Date().toISOString() });
+    // The first account owns this install, so it's an admin.
+    users.push({ username, passwordHash, groups: [ADMIN_GROUP], createdAt: new Date().toISOString() });
     saveUsers(users);
     deleteSetupCode(); // one-time: it can never be used again
 
@@ -287,7 +317,8 @@ router.post('/login', async (req, res) => {
     }
 
     // Hash the entered password with the account's salt and compare hashes.
-    const user = loadUsers().find(u => u.username === username);
+    // Usernames are matched without case, so "Mason" can sign in as "mason".
+    const user = findUser(loadUsers(), username);
     const ok = await verifyPassword(password, user ? user.passwordHash : await DUMMY_HASH_PROMISE);
 
     if (!user || !ok) {
@@ -300,8 +331,20 @@ router.post('/login', async (req, res) => {
     res.json({ token: createToken(user.username), username: user.username });
 });
 
+// Who's signed in, their groups and the features they can use.
 router.get('/me', requireAuth, (req, res) => {
-    res.json({ username: req.user.username });
+    res.json(require('./access').describeUser(req.user));
 });
 
-module.exports = { router, requireAuth, DATA_DIR };
+module.exports = {
+    router,
+    requireAuth,
+    DATA_DIR,
+    ADMIN_GROUP,
+    loadUsers,
+    saveUsers,
+    findUser,
+    hashPassword,
+    validateCredentials,
+    createToken,
+};

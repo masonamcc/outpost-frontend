@@ -7,6 +7,8 @@ const {join} = require("node:path");
 const YAML = require('yaml');
 const { execSync } = require('child_process');
 const auth = require('./auth');
+const access = require('./access');
+const { actions, ActionError } = require('./actions');
 const Database = require('better-sqlite3');
 
 // ---------- Persistent storage ----------
@@ -83,7 +85,7 @@ const isDocker =
 
 console.log(`Running ${isDocker ? 'inside Docker' : 'on host'}`);
 
-app.get('/apps', (req, res) => {
+app.get('/apps', access.requireAdmin, (req, res) => {
     console.log('Getting installed apps.');
 
     const file = fs.readFileSync(composePath, 'utf8');
@@ -119,42 +121,22 @@ function runShell(command, cwd) {
     });
 }
 
-app.post('/run', (req, res) => {
-    const { command, cwd } = req.body;
+// ---------- Updates ----------
+// GET /update/status, POST /update/apply (see updates.js). Behind sign-in.
+// Anyone can see whether an update exists; installing one needs the feature.
+app.post('/update/apply', access.requirePermission('updates'));
+app.use('/update', require('./updates')({ hostShell: runShell, isDocker }));
 
-    console.log('/run has been hit')
-
-    if (!command) {
-        return res.status(400).json({ error: 'command is required' });
-    }
-
-    let proc;
-
-    if (isDocker) {
-        // Execute on the host from inside the container
-        proc = spawn(
+// Runs a shell command on the host (or locally in dev) and streams its
+// stdout/stderr back, ending with "[exit code: N]".
+function streamCommand(res, command) {
+    const proc = isDocker
+        ? spawn(
             'nsenter',
-            [
-                '--target', '1',
-                '--mount',
-                '--uts',
-                '--net',
-                '--pid',
-                '--',
-                'sh',
-                '-c',
-                command
-            ],
-            { cwd: cwd || '/' }
-        );
-    } else {
-        // Execute directly on the host during development
-        proc = spawn(
-            'sh',
-            ['-c', command],
-            { cwd: cwd || '/' }
-        );
-    }
+            ['--target', '1', '--mount', '--uts', '--net', '--pid', '--', 'sh', '-c', command],
+            { cwd: '/' }
+        )
+        : spawn('sh', ['-c', command], { cwd: '/' });
 
     res.setHeader('Content-Type', 'text/plain');
     res.setHeader('Transfer-Encoding', 'chunked');
@@ -163,18 +145,72 @@ app.post('/run', (req, res) => {
     proc.stderr.on('data', data => res.write(data));
 
     proc.on('close', code => {
-        res.write(`\n[exit code: ${code}]`);
+        res.write(`
+[exit code: ${code}]`);
         res.end();
     });
 
     proc.on('error', err => {
-        res.write(`\n[error: ${err.message}]`);
+        res.write(`
+[error: ${err.message}]`);
         res.end();
     });
+}
+
+// ---------- Actions ----------
+// POST /action/<name> { params }: a named command from actions.js, allowed
+// only if one of the user's groups has the feature it belongs to.
+app.post('/action/:name', (req, res) => {
+    const action = Object.hasOwn(actions, req.params.name) ? actions[req.params.name] : null;
+    if (!action) return res.status(404).json({ error: 'No such action' });
+
+    if (!access.can(req.user, action.permission)) {
+        return res.status(403).json({ error: "Your account doesn't have access to this. Ask an admin." });
+    }
+
+    let command;
+    try {
+        command = action.build(req.body?.params || {});
+    } catch (err) {
+        if (err instanceof ActionError) return res.status(err.status).json({ error: err.message });
+        throw err;
+    }
+
+    console.log(`${req.user.username}: action ${req.params.name}`);
+    streamCommand(res, command);
 });
 
+// Raw shell commands, as root on the host. Admins only.
+app.post('/run', access.requireAdmin, (req, res) => {
+    const { command } = req.body;
+
+    console.log(`${req.user.username}: /run`);
+
+    if (!command) {
+        return res.status(400).json({ error: 'command is required' });
+    }
+
+    streamCommand(res, command);
+});
+
+// ---------- Scripts ----------
+// Saved scripts and running them on saved servers over SSH (see scripts.js).
+app.use('/scripts', require('./scripts')({ db, streamCommand }));
+
+// ---------- Accounts & groups (admins only) ----------
+app.use('/admin', access.router);
+
 // ---------- Storage endpoints ----------
-// Behind sign-in like everything else except /health and /auth.
+// Behind sign-in like everything else except /health and /auth. Anyone signed
+// in can read. The saved device list ("components") can be changed by the
+// features that edit it; any other key only by admins.
+const COMPONENT_EDITORS = ['servers', 'discover', 'wake', 'wol'];
+
+function canWriteKey(req, res, next) {
+    if (req.params.key === 'components') return access.requirePermission(...COMPONENT_EDITORS)(req, res, next);
+    return access.requireAdmin(req, res, next);
+}
+
 app.get('/store', (req, res) => {
     res.json(kvList.all());
 });
@@ -185,12 +221,12 @@ app.get('/store/:key', (req, res) => {
     res.json(JSON.parse(row.value));
 });
 
-app.put('/store/:key', (req, res) => {
+app.put('/store/:key', canWriteKey, (req, res) => {
     kvSet.run(req.params.key, JSON.stringify(req.body));
     res.json({ ok: true });
 });
 
-app.delete('/store/:key', (req, res) => {
+app.delete('/store/:key', canWriteKey, (req, res) => {
     kvDel.run(req.params.key);
     res.json({ ok: true });
 });

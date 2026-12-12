@@ -5,3 +5,4 @@ node_modules
 build.cjs
 build-prod.cjs.js
 data
+deploy
