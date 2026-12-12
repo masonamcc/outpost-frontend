@@ -32,6 +32,19 @@ const kvSet = db.prepare(`
 const kvDel = db.prepare('DELETE FROM kv WHERE key = ?');
 const kvList = db.prepare('SELECT key, updated_at FROM kv ORDER BY key');
 
+function readComponents() {
+    const row = kvGet.get('components');
+    if (!row) return [];
+    try {
+        const list = JSON.parse(row.value);
+        return Array.isArray(list) ? list : [];
+    } catch {
+        return [];
+    }
+}
+// Which saved servers each user can use is worked out from this list.
+access.useComponents(readComponents);
+
 const app = express();
 const HOST = '0.0.0.0';
 const PORT = 4456;
@@ -167,6 +180,8 @@ app.post('/action/:name', (req, res) => {
     if (!access.can(req.user, action.permission)) {
         return res.status(403).json({ error: "Your account doesn't have access to this. Ask an admin." });
     }
+    const denied = access.deniedTarget(req.user, action.targets?.(req.body?.params || {}));
+    if (denied) return res.status(403).json({ error: access.noServerAccess(denied) });
 
     let command;
     try {
@@ -197,13 +212,28 @@ app.post('/run', access.requireAdmin, (req, res) => {
 // Saved scripts and running them on saved servers over SSH (see scripts.js).
 app.use('/scripts', require('./scripts')({ db, streamCommand }));
 
+// ---------- Files ----------
+// Browsing, viewing and downloading files on saved servers over SSH (see files.js).
+// Runs in its own process group so a cancelled download can stop all of it.
+function hostSpawn(command) {
+    return isDocker
+        ? spawn(
+            'nsenter',
+            ['--target', '1', '--mount', '--uts', '--net', '--pid', '--', 'sh', '-c', command],
+            { cwd: '/', detached: true }
+        )
+        : spawn('sh', ['-c', command], { cwd: '/', detached: true });
+}
+app.use('/files', require('./files')({ hostSpawn }));
+
 // ---------- Accounts & groups (admins only) ----------
 app.use('/admin', access.router);
 
 // ---------- Storage endpoints ----------
 // Behind sign-in like everything else except /health and /auth. Anyone signed
 // in can read. The saved device list ("components") can be changed by the
-// features that edit it; any other key only by admins.
+// features that edit it; any other key only by admins. Each user only sees
+// and changes the saved servers their groups allow (access.js).
 const COMPONENT_EDITORS = ['servers', 'discover', 'wake', 'wol'];
 
 function canWriteKey(req, res, next) {
@@ -218,15 +248,25 @@ app.get('/store', (req, res) => {
 app.get('/store/:key', (req, res) => {
     const row = kvGet.get(req.params.key);
     if (!row) return res.status(404).json({ error: 'not found' });
-    res.json(JSON.parse(row.value));
+    const value = JSON.parse(row.value);
+    res.json(req.params.key === 'components' ? access.visibleComponents(req.user, value) : value);
 });
 
 app.put('/store/:key', canWriteKey, (req, res) => {
-    kvSet.run(req.params.key, JSON.stringify(req.body));
+    let value = req.body;
+    if (req.params.key === 'components') {
+        const merged = access.mergeComponents(req.user, value);
+        if (merged.error) return res.status(403).json({ error: merged.error });
+        value = merged.components;
+    }
+    kvSet.run(req.params.key, JSON.stringify(value));
     res.json({ ok: true });
 });
 
 app.delete('/store/:key', canWriteKey, (req, res) => {
+    if (req.params.key === 'components' && access.serverScope(req.user)) {
+        return res.status(403).json({ error: 'Your account can only use some servers, so it can\'t clear the server list.' });
+    }
     kvDel.run(req.params.key);
     res.json({ ok: true });
 });

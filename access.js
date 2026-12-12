@@ -5,6 +5,11 @@
 // has it. The built-in Admins group always has every feature, and only admins
 // can manage accounts and groups or run raw shell commands (/run).
 //
+// Each group also says which saved servers its members can use (`servers`):
+// 'all', which includes servers added later, or a list of server keys (a
+// saved server's id, or its IP for old entries without one). Groups from
+// before this setting existed have every server. Admins always do.
+//
 // Groups live in <data dir>/groups.json next to users.json. Permissions are
 // worked out on every request, so changes apply right away.
 
@@ -28,6 +33,7 @@ const FEATURES = [
     { key: 'ssh', label: 'SSH to servers', description: 'Test SSH logins to saved servers.' },
     { key: 'scripts', label: 'Run scripts', description: 'Run saved scripts on saved servers (with their own SSH login).' },
     { key: 'scriptsEdit', label: 'Write scripts', description: 'Write, save, change and delete scripts, and run unsaved ones.' },
+    { key: 'files', label: 'Browse files', description: 'Browse, view and download files on saved servers (with their own SSH login).' },
     { key: 'mount', label: 'Mount NAS', description: 'Use the Mount NAS tool.' },
     { key: 'updates', label: 'Install updates', description: 'Install new versions of Outpost.' },
 ];
@@ -97,6 +103,7 @@ function describeUser(user) {
         isAdmin: isAdmin(user),
         groups: (user.groups || []).map(id => groups.find(g => g.id === id)?.name).filter(Boolean),
         permissions: permissionsFor(user),
+        allServers: !serverScope(user),
     };
 }
 
@@ -111,6 +118,100 @@ function requirePermission(...features) {
 function requireAdmin(req, res, next) {
     if (isAdmin(req.user)) return next();
     res.status(403).json({ error: 'Only admins can do this.' });
+}
+
+// ---------- servers ----------
+
+// The saved servers ("components" in the store). index.js plugs this in.
+let readComponents = () => [];
+function useComponents(read) {
+    readComponents = read;
+}
+
+const serverKey = (component) => String(component?.id ?? component?.ipAddress ?? '');
+const cleanIp = (value) => String(value ?? '').trim();
+const cleanMac = (value) => String(value ?? '').replace(/[^0-9a-f]/gi, '').toLowerCase();
+
+// null: every server. Otherwise the Set of server keys the user can use.
+function serverScope(user) {
+    if (isAdmin(user)) return null;
+    const mine = new Set(user?.groups || []);
+    const keys = new Set();
+    for (const group of loadGroups()) {
+        if (!mine.has(group.id)) continue;
+        const servers = group.servers ?? 'all';
+        if (servers === 'all') return null;
+        for (const key of servers) keys.add(key);
+    }
+    return keys;
+}
+
+function visibleComponents(user, components = readComponents()) {
+    const list = Array.isArray(components) ? components : [];
+    const scope = serverScope(user);
+    return scope ? list.filter(c => scope.has(serverKey(c))) : list;
+}
+
+// The first IP or MAC in `targets` ({ ips, macs }) the user can't use, or null.
+// Users with every server can reach any address, saved or not; everyone
+// else only the addresses of the saved servers they've been given.
+function deniedTarget(user, targets) {
+    if (!targets || !serverScope(user)) return null;
+    const mine = visibleComponents(user);
+    const ips = new Set(mine.map(c => cleanIp(c.ipAddress)));
+    const macs = new Set(mine.map(c => cleanMac(c.macAddress)).filter(Boolean));
+    for (const ip of targets.ips || []) {
+        if (!ips.has(cleanIp(ip))) return cleanIp(ip) || 'that server';
+    }
+    for (const mac of targets.macs || []) {
+        if (!macs.has(cleanMac(mac))) return String(mac ?? '') || 'that device';
+    }
+    return null;
+}
+
+const noServerAccess = (target) => `Your account doesn't have access to ${target}. Ask an admin.`;
+
+// Middleware for SSH requests with the server in req.body.ipAddress.
+function requireServer(req, res, next) {
+    const denied = deniedTarget(req.user, { ips: [req.body?.ipAddress] });
+    if (!denied) return next();
+    res.status(403).json({ error: noServerAccess(denied) });
+}
+
+// Saving the whole server list as someone who can only see some of it: the
+// servers they can't see are kept as they are. They can change and remove
+// their own servers, but not add new ones or change an address (that would
+// let them reach a server they weren't given). -> { components } | { error }
+function mergeComponents(user, submitted) {
+    const current = Array.isArray(readComponents()) ? readComponents() : [];
+    if (!serverScope(user)) return { components: submitted };
+    if (!Array.isArray(submitted)) return { error: 'The server list must be a list.' };
+
+    const visible = new Map(visibleComponents(user, current).map(c => [serverKey(c), c]));
+    const hiddenMacs = new Set(current.filter(c => !visible.has(serverKey(c))).map(c => cleanMac(c.macAddress)).filter(Boolean));
+    const seen = new Set();
+    for (const component of submitted) {
+        const key = serverKey(component);
+        const before = visible.get(key);
+        if (!before || seen.has(key)) {
+            return { error: "Your account can only use some servers, so an admin has to add new ones." };
+        }
+        seen.add(key);
+        if (cleanIp(component.ipAddress) !== cleanIp(before.ipAddress)) {
+            return { error: "Your account can only use some servers, so it can't change a server's address." };
+        }
+        const mac = cleanMac(component.macAddress);
+        if (mac && mac !== cleanMac(before.macAddress) && hiddenMacs.has(mac)) {
+            return { error: 'That MAC address belongs to a server your account has no access to.' };
+        }
+    }
+
+    // Hidden servers keep their places; the user's take the rest in their order.
+    const mine = [...submitted];
+    const components = current
+        .map(c => visible.has(serverKey(c)) ? mine.shift() : c)
+        .filter(Boolean);
+    return { components: [...components, ...mine] };
 }
 
 // ---------- admin API (/admin, admins only) ----------
@@ -229,6 +330,7 @@ function publicGroups() {
         id: group.id,
         name: group.name,
         permissions: group.permissions || [],
+        servers: group.id === ADMIN_GROUP ? 'all' : (group.servers ?? 'all'),
         builtIn: group.id === ADMIN_GROUP,
         members: users.filter(u => (u.groups || []).includes(group.id)).map(u => u.username),
     }));
@@ -250,8 +352,23 @@ function cleanPermissions(permissions) {
     return { permissions: FEATURE_KEYS.filter(k => permissions.includes(k)) };
 }
 
+function cleanServers(servers) {
+    if (servers === 'all') return { servers };
+    if (!Array.isArray(servers) || servers.length > 5000 || servers.some(k => typeof k !== 'string' || k.length > 200)) {
+        return { error: "servers must be 'all' or a list of server keys" };
+    }
+    return { servers: [...new Set(servers)] };
+}
+
+function savedServers() {
+    const components = readComponents();
+    return (Array.isArray(components) ? components : [])
+        .filter(c => c && c.ipAddress)
+        .map(c => ({ key: serverKey(c), name: c.name || c.ipAddress, ipAddress: c.ipAddress }));
+}
+
 router.get('/groups', (req, res) => {
-    res.json({ features: FEATURES, groups: publicGroups() });
+    res.json({ features: FEATURES, groups: publicGroups(), servers: savedServers() });
 });
 
 router.post('/groups', (req, res) => {
@@ -261,14 +378,23 @@ router.post('/groups', (req, res) => {
     const perms = cleanPermissions(req.body?.permissions ?? []);
     if (perms.error) return res.status(400).json({ error: perms.error });
 
-    const group = { id: `g-${crypto.randomBytes(4).toString('hex')}`, name: name.name, permissions: perms.permissions, createdAt: new Date().toISOString() };
+    const servers = cleanServers(req.body?.servers ?? []);
+    if (servers.error) return res.status(400).json({ error: servers.error });
+
+    const group = {
+        id: `g-${crypto.randomBytes(4).toString('hex')}`,
+        name: name.name,
+        permissions: perms.permissions,
+        servers: servers.servers,
+        createdAt: new Date().toISOString(),
+    };
     groups.push(group);
     saveGroups(groups);
     console.log(`${req.user.username} created group '${group.name}'`);
     res.status(201).json(publicGroups().find(g => g.id === group.id));
 });
 
-// { name?, permissions? }. The Admins group can't be changed.
+// { name?, permissions?, servers? }. The Admins group can't be changed.
 router.patch('/groups/:id', (req, res) => {
     const groups = loadGroups();
     const group = groups.find(g => g.id === req.params.id);
@@ -284,6 +410,11 @@ router.patch('/groups/:id', (req, res) => {
         const perms = cleanPermissions(req.body.permissions);
         if (perms.error) return res.status(400).json({ error: perms.error });
         group.permissions = perms.permissions;
+    }
+    if (req.body?.servers !== undefined) {
+        const servers = cleanServers(req.body.servers);
+        if (servers.error) return res.status(400).json({ error: servers.error });
+        group.servers = servers.servers;
     }
     saveGroups(groups);
     res.json(publicGroups().find(g => g.id === group.id));
@@ -304,4 +435,7 @@ router.delete('/groups/:id', (req, res) => {
     res.json({ ok: true });
 });
 
-module.exports = { router, FEATURES, isAdmin, can, permissionsFor, describeUser, requirePermission, requireAdmin };
+module.exports = {
+    router, FEATURES, isAdmin, can, permissionsFor, describeUser, requirePermission, requireAdmin,
+    useComponents, serverScope, visibleComponents, deniedTarget, noServerAccess, requireServer, mergeComponents,
+};

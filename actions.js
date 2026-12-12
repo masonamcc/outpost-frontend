@@ -5,7 +5,9 @@
 // groups first (see access.js). Raw shell commands (/run) are admin-only.
 //
 // Every action's `permission` lists the features that allow it (any one is
-// enough). null means any signed-in user.
+// enough). null means any signed-in user. `targets(params)`, if there is one,
+// says which servers it reaches ({ ips, macs }), checked against the servers
+// the user's groups allow (access.deniedTarget).
 
 class ActionError extends Error {
     constructor(message) {
@@ -50,11 +52,19 @@ function requireSshLogin(params) {
 // Runs `remoteCommand` on another machine over SSH with a password. The
 // password goes in through SSHPASS (sshpass -e), never on a command line.
 // With `passwordOnStdin`, it's also fed to the remote command's stdin (for sudo -S).
-function sshCommand({ user, password, ipAddress }, remoteCommand, passwordOnStdin = false) {
+function sshCommand(login, remoteCommand, passwordOnStdin = false) {
+    return `
+echo ${shellQuote(`Connecting to ${login.user}@${login.ipAddress}...`)}
+${sshExec(login, remoteCommand, passwordOnStdin)}
+`;
+}
+
+// The same, without the "Connecting to..." line, for callers that parse the
+// output (files.js).
+function sshExec({ user, password, ipAddress }, remoteCommand, passwordOnStdin = false) {
     const ssh = `sshpass -e ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 -o NumberOfPasswordPrompts=1 -o LogLevel=ERROR ${shellQuote(`${user}@${ipAddress}`)} ${shellQuote(remoteCommand)}`;
     return `
 export SSHPASS=${shellQuote(password)}
-echo ${shellQuote(`Connecting to ${user}@${ipAddress}...`)}
 ${passwordOnStdin ? `printf '%s\\n' "$SSHPASS" | ${ssh}` : `${ssh} </dev/null`}
 `;
 }
@@ -311,12 +321,14 @@ const actions = {
 
     ping: {
         permission: ['servers'],
+        targets: (params) => ({ ips: [params?.ip] }),
         build: (params) => `ping -c 4 ${shellQuote(requireIp(params?.ip))}`,
     },
 
     // Checks a login to a saved server works.
     sshTest: {
         permission: ['ssh'],
+        targets: (params) => ({ ips: [params?.ipAddress] }),
         build: (params) => sshCommand(requireSshLogin(params), 'echo "Connected to $(hostname) as $(whoami)"'),
     },
 
@@ -329,6 +341,7 @@ const actions = {
     // comes from the server's neighbour table and may be empty.
     deviceStatus: {
         permission: ['wake', 'wol'],
+        targets: (params) => ({ ips: Array.isArray(params?.ips) ? params.ips : [] }),
         build: (params) => {
             const ips = Array.isArray(params?.ips) ? params.ips : [];
             if (ips.length > 256) throw new ActionError('Too many addresses');
@@ -349,6 +362,7 @@ wait
 
     wake: {
         permission: ['wake'],
+        targets: (params) => ({ macs: [params?.mac] }),
         build: (params) => {
             const mac = requireMac(params?.mac);
             return `
@@ -362,11 +376,13 @@ perl -MIO::Socket::INET -MSocket -e ${shellQuote(WAKE_PERL)} ${shellQuote(mac)} 
 
     wolCheck: {
         permission: ['wol'],
+        targets: (params) => ({ ips: [params?.ipAddress] }),
         build: (params) => wolCommand('check', params),
     },
 
     wolEnable: {
         permission: ['wol'],
+        targets: (params) => ({ ips: [params?.ipAddress] }),
         build: (params) => wolCommand('enable', params),
     },
 
@@ -377,4 +393,4 @@ perl -MIO::Socket::INET -MSocket -e ${shellQuote(WAKE_PERL)} ${shellQuote(mac)} 
     },
 };
 
-module.exports = { actions, ActionError, shellQuote, requireSshLogin, sshCommand };
+module.exports = { actions, ActionError, shellQuote, requireSshLogin, sshCommand, sshExec };

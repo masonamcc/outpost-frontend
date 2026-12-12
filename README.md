@@ -40,7 +40,7 @@ In Docker, commands run **on the host**: the backend uses `nsenter --target 1` t
 
 Run outside Docker, as in development, commands run in a local shell on **your own machine**.
 
-Commands that reach other machines (Wake-on-LAN setup, scripts) use `sshpass -e ssh` from the host:
+Commands that reach other machines (Wake-on-LAN setup, scripts, files) use `sshpass -e ssh` from the host:
 
 - The password is passed through the `SSHPASS` environment variable, never on a command line.
 - New host keys are accepted the first time (`StrictHostKeyChecking=accept-new`).
@@ -53,7 +53,7 @@ The host needs these tools for each feature:
 | Server stats | `top`, `free`, `df`, `docker` |
 | Discover | `ip`, `ping` (`nmap` if installed: faster, and also finds vendor names) |
 | Wake devices | `perl` (magic packet), `ping`, `ip` |
-| Wake-on-LAN setup, SSH test, scripts | `ssh`, `sshpass` |
+| Wake-on-LAN setup, SSH test, scripts, files | `ssh`, `sshpass` |
 
 ### Named actions
 
@@ -92,6 +92,7 @@ Feature keys:
 | `ssh` | SSH to servers | The `sshTest` action |
 | `scripts` | Run scripts | Listing and running saved scripts |
 | `scriptsEdit` | Write scripts | Creating, editing and deleting scripts, and running unsaved ones |
+| `files` | Browse files | Listing, viewing and downloading files over SSH |
 | `mount` | Mount NAS | The `mountCheck` action |
 | `updates` | Install updates | `POST /update/apply` |
 
@@ -102,6 +103,18 @@ Feature keys:
 To run one, the backend sends the script base64-encoded over SSH to the chosen machine. There it is written to a temp file, run with its `#!` interpreter (bash, or `sh` if bash isn't installed, when there's no `#!` line), and deleted afterwards. Scripts run with standard input closed.
 
 The output is bracketed by `--- Running as <user> on <host> ---` and `--- Finished with exit code N ---`. The final `[exit code: N]` is the script's own exit code, or ssh's (255) or sshpass's (5) if the script never got to run. Scripts can be up to 48 KB, and Windows line endings are removed when they're saved.
+
+### Files
+
+`files.js` lets people browse saved servers over SSH. It is read-only: nothing on the other machine is changed.
+
+- `list` runs `find -printf` in the folder and returns its entries (type, size, modified time, mode, owner, symlink target). It needs GNU find on the other machine, and returns at most 5,000 entries.
+- `read` returns the first 1 MB of a file, or says it's binary if there's a NUL byte in the first 8 KB.
+- `download` streams the whole file.
+
+Every request logs in again with the password it's sent, so nothing is kept on the backend. SSH connection sharing (`ControlMaster`) is deliberately not used: the next request would get in on the shared connection without its password being checked. With `sudo`, the commands run through `sudo -S` like scripts do.
+
+Paths must be absolute and are normalized. Problems with the path come back as `400 { error }`. Failed logins come back as `502 { error, output, exitCode }`, where `output` is ssh's or sudo's stderr.
 
 ### Updates
 
@@ -123,6 +136,7 @@ All routes need a signed-in user except `/health` and `/auth/status`, `/auth/reg
 | `POST /action/:name` | depends on the action | `{ params }` → streamed output |
 | `POST /run` | admins | `{ command }` → streamed output |
 | `GET/POST /scripts`, `PATCH/DELETE /scripts/:id` | scripts / scriptsEdit | Saved scripts |
+| `POST /files/list`, `/files/read`, `/files/download` | files | `{ user, password, ipAddress, sudo, path }` → listing / preview / file bytes |
 | `POST /scripts/run` | scripts / scriptsEdit | `{ scriptId \| content, user, password, ipAddress, sudo }` → streamed output |
 | `GET/POST /admin/users`, `PATCH/DELETE /admin/users/:username` | admins | Accounts |
 | `GET/POST /admin/groups`, `PATCH/DELETE /admin/groups/:id` | admins | Groups and their features |
@@ -175,6 +189,7 @@ auth.js           accounts, setup code, tokens, sign-in lockout
 access.js         features, groups, permission checks, /admin routes
 actions.js        named actions and the commands they build
 scripts.js        saved scripts and running them over SSH
+files.js          browsing files on saved servers over SSH
 updates.js        update checks and self-update
 build-labels.cjs  image labels (version, revision, changelog) used by updates
 Dockerfile        node:24 image, port 4456

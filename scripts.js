@@ -171,7 +171,7 @@ module.exports = function scriptsRouter({ db, streamCommand }) {
         res.json({ ok: true });
     });
 
-    router.post('/run', canRead, handle((req, res) => {
+    router.post('/run', canRead, access.requireServer, handle((req, res) => {
         const body = req.body || {};
         let content;
         let label;
