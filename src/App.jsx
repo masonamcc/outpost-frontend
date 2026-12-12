@@ -7,6 +7,7 @@ import Settings from "./pages/settings.jsx";
 import Servers from "./pages/servers.jsx";
 import Scripts from "./pages/scripts.jsx";
 import Navbar from "./constants/navbar.jsx";
+import HostRail from "./constants/host-rail.jsx";
 import {executeOnTerminal} from "./scripts/server-scripts.js";
 import Login from "./pages/login.jsx";
 import {getCurrentUser, signOut, SIGNED_OUT_EVENT} from "./scripts/api.js";
@@ -183,10 +184,13 @@ function Dashboard({user, refreshUser}) {
       <Navbar user={user} onSignOut={signOut} onRefresh={refresh} refreshing={refreshing}/>
 
       <main className={'workspace'}>
+        {/*Page name, host IP and stats*/}
+        <HostRail user={user} hostIp={hostIp} serverStatus={serverStatus}/>
+
         {/*Screens*/}
         <div className={'workspace-main'}>
           <Routes>
-            <Route path="/" element={<Home serverStatus={serverStatus} hostIp={hostIp} {...shared}/>} />
+            <Route path="/" element={<Home {...shared}/>} />
             <Route path="/settings" element={<Settings user={user} refreshUser={refreshUser} onSignOut={signOut} appendTerminal={appendTerminal}/>} />
             <Route path="/servers" element={canSeeServers(user) ? <Servers hostIp={hostIp} refreshUser={refreshUser} {...shared}/> : <NoAccess/>} />
             <Route path="/scripts" element={can(user, 'scripts', 'scriptsEdit') ? <Scripts {...shared}/> : <NoAccess/>} />

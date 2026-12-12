@@ -346,7 +346,7 @@
     color: var(--muted);
 }
 
-/* ---------- Workspace: page + terminal panel ---------- */
+/* ---------- Workspace: host rail + page + terminal panel ---------- */
 
 .workspace {
     flex: 1;
@@ -356,7 +356,7 @@
     margin: 0 auto;
     padding: 1.5rem;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 32%);
+    grid-template-columns: 10.5rem minmax(0, 1fr) minmax(300px, 32%);
     gap: 1.5rem;
 }
 
@@ -423,6 +423,24 @@
     .workspace {
         grid-template-columns: minmax(0, 1fr);
         padding: 1rem;
+    }
+
+    /* The rail becomes a strip across the top. */
+    .host-rail {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 0.75rem 1.5rem;
+        overflow: visible;
+    }
+
+    .rail-stats {
+        flex: 1 1 100%;
+        flex-direction: row;
+    }
+
+    .rail-stat {
+        flex: 1;
     }
 
     .workspace-main {
@@ -943,18 +961,122 @@ button.active-tab {
     grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
 }
 
-/* ---------- Home layout ---------- */
+/* ---------- Host rail (left column on every page) ---------- */
 
-.home-overview {
+.host-rail {
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
+    gap: 1rem;
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.host-rail .eyebrow {
+    margin-bottom: 0.15rem;
+    font-size: 0.65rem;
+}
+
+.rail-page h1 {
+    font-size: 1.35rem;
+    line-height: 1.1;
+}
+
+.rail-host {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+}
+
+.rail-ip {
+    color: var(--text-h);
+    font-size: 0.95rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.host-rail .status-badge {
+    padding: 0.15rem 0.55rem;
+    font-size: 0.7rem;
+}
+
+.rail-note {
+    color: var(--muted);
+    font-size: 0.75rem;
+}
+
+.rail-alert {
+    color: var(--danger);
+}
+
+.rail-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding: 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+.rail-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-width: 0;
+}
+
+.rail-stat-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem;
+}
+
+.rail-stat-label {
+    color: var(--muted);
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.rail-stat-value {
+    color: var(--text-h);
+    font-size: 0.95rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.rail-stat-value .stat-unit {
+    margin-left: 0.1rem;
+    color: var(--muted);
+    font-size: 0.7rem;
+    font-weight: 500;
+}
+
+.host-rail .meter {
+    height: 0.3rem;
+}
+
+.rail-skeleton {
+    width: 2.2rem;
+    height: 0.9rem;
+}
+
+/* Buttons that used to sit in a page's header. */
+.page-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
 }
 
 /* ==========================================================================
    Short, wide displays (e.g. a 1200x400 rack screen)
    Everything fits on one screen with no scrolling:
-   [ host + stats 2x2 ] [ tiles, sized to fill the height ] [ terminal ]
+   [ host rail ] [ page, e.g. tiles sized to fill the height ] [ terminal ]
    ========================================================================== */
 
 @media (max-height: 520px) and (min-width: 900px) {
@@ -964,91 +1086,42 @@ button.active-tab {
     }
 
     .workspace {
-        grid-template-columns: minmax(0, 1fr) minmax(240px, 26%);
+        grid-template-columns: 8.75rem minmax(0, 1fr) minmax(240px, 26%);
         gap: 0.6rem;
         padding: 0.6rem;
+    }
+
+    .host-rail {
+        gap: 0.5rem;
+    }
+
+    .rail-page h1 {
+        font-size: 1.05rem;
+    }
+
+    .rail-ip {
+        font-size: 0.85rem;
+    }
+
+    .rail-stats {
+        gap: 0.45rem;
+        padding: 0.5rem 0.55rem;
+    }
+
+    .rail-stat-value {
+        font-size: 0.85rem;
     }
 
     .workspace .page {
         gap: 0.6rem;
     }
 
-    /* Home: overview column + tiles column, filling the full height. */
+    /* Home: the tiles fill the full height. */
     .home-page {
         display: grid;
-        grid-template-columns: minmax(0, 0.9fr) minmax(0, 2fr);
+        grid-template-columns: minmax(0, 1fr);
         height: 100%;
         min-height: 0;
-    }
-
-    .home-overview {
-        gap: 0.5rem;
-        min-height: 0;
-    }
-
-    .home-page .page-header {
-        flex-wrap: nowrap;
-        align-items: center;
-    }
-
-    .home-page .eyebrow {
-        margin-bottom: 0.1rem;
-        font-size: 0.65rem;
-    }
-
-    .home-page h1 {
-        font-size: 1.05rem;
-    }
-
-    .home-page .status-badge {
-        padding: 0.2rem 0.55rem;
-        font-size: 0.7rem;
-    }
-
-    .home-page .alert {
-        padding: 0.4rem 0.6rem;
-        font-size: 0.75rem;
-    }
-
-    /* Stats: 2x2, sharing whatever height is left. */
-    .home-page .stat-grid,
-    .workspace .home-page .stat-grid {
-        flex: 1;
-        min-height: 0;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        grid-auto-rows: minmax(0, 1fr);
-        gap: 0.5rem;
-    }
-
-    .home-page .stat-card {
-        justify-content: center;
-        gap: 0.35rem;
-        padding: 0.55rem 0.7rem;
-        min-height: 0;
-        overflow: hidden;
-    }
-
-    .home-page .stat-label {
-        font-size: 0.65rem;
-    }
-
-    .home-page .stat-value {
-        font-size: 1.25rem;
-    }
-
-    .home-page .stat-value .stat-unit {
-        font-size: 0.7rem;
-    }
-
-    .home-page .stat-detail {
-        font-size: 0.7rem;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .home-page .meter {
-        height: 0.3rem;
     }
 
     /* Tiles: the grid stretches its rows to fill the card. */

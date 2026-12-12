@@ -4,13 +4,6 @@ function Settings({user, refreshUser, onSignOut}) {
 
     return (
         <div className={'page'}>
-            <div className={'page-header'}>
-                <div>
-                    <p className={'eyebrow'}>Preferences</p>
-                    <h1>Settings</h1>
-                </div>
-            </div>
-
             <div className={'card card-row'}>
                 <div>
                     <h2 className={'card-title'}>Account</h2>

@@ -7,15 +7,6 @@ import {can, hasAllServers} from "../scripts/access.js";
 import {save} from "../scripts/database-scripts.js";
 import {processDiscoverResult} from "../scripts/processors/discoverProcessor.js";
 
-// Values come from shell output as strings; anything non-numeric becomes null.
-function toNumber(value) {
-    if (value === null || value === undefined || value === '') return null
-    const n = Number(value)
-    return Number.isFinite(n) ? n : null
-}
-
-const mbToGb = (mb) => (mb / 1024).toFixed(1)
-
 // One rolling wave: a path with two identical periods across 1200 units, so
 // sliding it left by half its width (one period) loops seamlessly.
 const WAVE_PATH = 'M0 100 Q150 40 300 100 T600 100 T900 100 T1200 100 V200 H0 Z'
@@ -181,38 +172,6 @@ function QuickTile({className, children}) {
     )
 }
 
-function StatusBadge({serverStatus}) {
-    if (serverStatus === null) return <span className={'status-badge'}>Connecting…</span>
-    return serverStatus.online
-        ? <span className={'status-badge online'}>Online</span>
-        : <span className={'status-badge offline'}>Offline</span>
-}
-
-// `neutral` meters (e.g. containers running) never turn yellow/red.
-function StatCard({label, value, unit, detail, percent, loading, neutral}) {
-    const level = neutral ? '' : percent >= 90 ? 'danger' : percent >= 70 ? 'warn' : ''
-
-    return (
-        <div className={'card stat-card'}>
-            <span className={'stat-label'}>{label}</span>
-            <div className={'stat-value'}>
-                {loading
-                    ? <span className={'skeleton'}/>
-                    : <>{value ?? '—'}{value !== null && unit && <span className={'stat-unit'}>{unit}</span>}</>}
-            </div>
-            {percent !== undefined && (
-                <div className={'meter'}>
-                    <div
-                        className={`meter-fill ${level}`}
-                        style={{width: `${Math.min(Math.max(percent ?? 0, 0), 100)}%`}}
-                    />
-                </div>
-            )}
-            {detail && <span className={'stat-detail'}>{detail}</span>}
-        </div>
-    )
-}
-
 const newComponentId = () => Date.now()
 
 // Results of a network scan, with an Add button that saves a device to Servers.
@@ -299,9 +258,7 @@ function DiscoverScreen({scan, scanning, onRescan, components, setComponents, ca
 // Title for a tile the user's groups don't include.
 const NO_ACCESS = "Your account doesn't have access to this. Ask an admin."
 
-function Home({user, serverStatus, hostIp, components, setComponents, handleTerminalOutput}) {
-
-    const canSeeStats = can(user, 'dashboard')
+function Home({user, components, setComponents, handleTerminalOutput}) {
 
 
     const [value, setValue] = useState('')
@@ -354,76 +311,8 @@ function Home({user, serverStatus, hostIp, components, setComponents, handleTerm
         setScreen(newBreadcrumbArray.at(-1))
     }
 
-    const loading = serverStatus === null
-    const offline = serverStatus?.online === false
-
-    const cpu = toNumber(serverStatus?.cpu)
-    const memUsed = toNumber(serverStatus?.memUsed)
-    const memTotal = toNumber(serverStatus?.memTotal)
-    const memPct = memUsed !== null && memTotal ? (memUsed / memTotal) * 100 : null
-    const disk = toNumber(serverStatus?.diskPct)
-    const running = toNumber(serverStatus?.containersRunning)
-    const total = toNumber(serverStatus?.containersTotal)
-
     return (
         <div className={'page home-page'}>
-            {/* Header + stats. On short wide screens this becomes the left column. */}
-            <div className={'home-overview'}>
-                <div className={'page-header'}>
-                    <div>
-                        <p className={'eyebrow'}>Host IP</p>
-                        <h1 className={'mono'}>{hostIp || '—'}</h1>
-                    </div>
-                    {canSeeStats && <StatusBadge serverStatus={serverStatus}/>}
-                </div>
-
-                {canSeeStats && offline && (
-                    <div className={'alert'}>
-                        Couldn't load server stats. Make sure the Outpost backend is running, then press Refresh.
-                    </div>
-                )}
-
-                {!canSeeStats && (
-                    <p className={'stat-detail'}>Server stats aren't included in your account's access.</p>
-                )}
-
-                {canSeeStats && <section className={'stat-grid'}>
-                    <StatCard
-                        label={'CPU'}
-                        loading={loading}
-                        value={cpu !== null ? cpu.toFixed(1) : null}
-                        unit={'%'}
-                        percent={cpu}
-                        detail={'Current usage'}
-                    />
-                    <StatCard
-                        label={'Memory'}
-                        loading={loading}
-                        value={memUsed !== null ? mbToGb(memUsed) : null}
-                        unit={memTotal ? `/ ${mbToGb(memTotal)} GB` : 'GB'}
-                        percent={memPct}
-                        detail={memPct !== null ? `${Math.round(memPct)}% in use` : 'RAM in use'}
-                    />
-                    <StatCard
-                        label={'Disk'}
-                        loading={loading}
-                        value={disk}
-                        unit={'%'}
-                        percent={disk}
-                        detail={'Root filesystem'}
-                    />
-                    <StatCard
-                        label={'Containers'}
-                        loading={loading}
-                        value={running}
-                        unit={'running'}
-                        percent={running !== null && total ? (running / total) * 100 : null}
-                        neutral
-                        detail={total !== null ? `${total} total` : 'Docker containers'}
-                    />
-                </section>}
-            </div>
-
             <section className={'card flex-column gap-1 home-actions'}>
                 <div className={'breadcrumb-bar'}>
                     <button className={'button-small'}

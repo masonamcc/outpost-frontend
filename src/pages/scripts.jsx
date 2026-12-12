@@ -209,13 +209,10 @@ export default function Scripts({user, components}) {
 
     return (
         <div className={'page'}>
-            <div className={'page-header'}>
-                <div>
-                    <p className={'eyebrow'}>Automation</p>
-                    <h1>Scripts</h1>
-                </div>
-                {canEdit && <button className={'btn-primary'} onClick={startNew}>New script</button>}
-            </div>
+            {canEdit &&
+                <div className={'page-actions'}>
+                    <button className={'btn-primary'} onClick={startNew}>New script</button>
+                </div>}
 
             <div className={'scripts-layout'}>
                 <div className={'card flex-column gap-half scripts-list'}>

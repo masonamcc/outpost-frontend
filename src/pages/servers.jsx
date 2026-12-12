@@ -12,17 +12,6 @@ import {processPingResults} from "../scripts/processors/pingResultProcessor.js";
 import {save} from "../scripts/database-scripts.js";
 import {can, hasAllServers} from "../scripts/access.js";
 
-function ServerIcon() {
-    return (
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
-             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="7" rx="1.5"/>
-            <rect x="3" y="13" width="18" height="7" rx="1.5"/>
-            <path d="M7 7.5h.01M7 16.5h.01"/>
-        </svg>
-    )
-}
-
 function PingStatus({waiting, pingStatus}) {
     if (waiting) {
         return (
@@ -423,24 +412,6 @@ function Servers({user, hostIp, components, setComponents, handleTerminalOutput,
 
     return (
         <div className={'page'}>
-            <div className={'page-header'}>
-                <div>
-                    <p className={'eyebrow'}>Infrastructure</p>
-                    <h1>Servers</h1>
-                </div>
-            </div>
-
-            <div className={'card card-row'}>
-                <div className={'flex'} style={{alignItems: 'center', gap: '1rem'}}>
-                    <span className={'card-icon'}><ServerIcon/></span>
-                    <div>
-                        <p className={'eyebrow'} style={{margin: 0}}>Host Server</p>
-                        <h2 className={'mono'}>{hostIp || '—'}</h2>
-                    </div>
-                </div>
-                <span className={'status-badge online'}>This server</span>
-            </div>
-
             {/* File explorer brings its own cards, so it isn't wrapped in one. */}
             <section className={`flex-column gap-1${view?.key === 'files' ? '' : ' card'}`}>
                 <div className={'breadcrumb-bar'}>
