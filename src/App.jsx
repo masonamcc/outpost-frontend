@@ -2,17 +2,16 @@ import {useState, useEffect, useRef} from 'react'
 import './styles/navbar-styles.css'
 import './styles/global-styles.css'
 import Home from "./pages/home.jsx";
-import {Route, Routes} from "react-router";
+import {Navigate, Route, Routes, useLocation} from "react-router";
 import Settings from "./pages/settings.jsx";
 import Servers from "./pages/servers.jsx";
 import Scripts from "./pages/scripts.jsx";
-import Files from "./pages/files.jsx";
 import Navbar from "./constants/navbar.jsx";
 import {executeOnTerminal} from "./scripts/server-scripts.js";
 import Login from "./pages/login.jsx";
 import {getCurrentUser, signOut, SIGNED_OUT_EVENT} from "./scripts/api.js";
 import {load} from "./scripts/database-scripts.js";
-import {can} from "./scripts/access.js";
+import {can, canSeeServers} from "./scripts/access.js";
 
 function App() {
 
@@ -189,9 +188,10 @@ function Dashboard({user, refreshUser}) {
           <Routes>
             <Route path="/" element={<Home serverStatus={serverStatus} hostIp={hostIp} {...shared}/>} />
             <Route path="/settings" element={<Settings user={user} refreshUser={refreshUser} onSignOut={signOut} appendTerminal={appendTerminal}/>} />
-            <Route path="/servers" element={can(user, 'servers', 'ssh') ? <Servers hostIp={hostIp} {...shared}/> : <NoAccess/>} />
+            <Route path="/servers" element={canSeeServers(user) ? <Servers hostIp={hostIp} refreshUser={refreshUser} {...shared}/> : <NoAccess/>} />
             <Route path="/scripts" element={can(user, 'scripts', 'scriptsEdit') ? <Scripts {...shared}/> : <NoAccess/>} />
-            <Route path="/files" element={can(user, 'files') ? <Files {...shared}/> : <NoAccess/>} />
+            {/* Files moved into Servers as the File explorer view. */}
+            <Route path="/files" element={<FilesRedirect/>} />
           </Routes>
         </div>
 
@@ -210,6 +210,13 @@ function Dashboard({user, refreshUser}) {
       </main>
     </div>
   )
+}
+
+// Old /files links (?server=&path=) open the File explorer on the Servers page.
+function FilesRedirect() {
+  const params = new URLSearchParams(useLocation().search)
+  params.set('view', 'files')
+  return <Navigate to={`/servers?${params}`} replace/>
 }
 
 export default App

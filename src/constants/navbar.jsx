@@ -2,20 +2,19 @@ import {NavLink} from "react-router";
 import '../styles/navbar-styles.css'
 import Logo from "./logo.jsx";
 import UpdateNotice, {REFRESH_EVENT} from "./update-notice.jsx";
-import {can} from "../scripts/access.js";
+import {can, canSeeServers} from "../scripts/access.js";
 
 const VERSION = import.meta.env.VITE_OUTPOST_VERSION
 const BUILT = new Date(import.meta.env.VITE_OUTPOST_BUILT).toLocaleString(undefined, {
     month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
 })
 
-// `features`: shown only to users with one of them.
+// `features`: shown only to users with one of them; `show`: a check of its own.
 const LINKS = [
     {to: '/', label: 'Home', end: true},
     {to: '/settings', label: 'Settings'},
-    {to: '/servers', label: 'Servers', features: ['servers', 'ssh']},
+    {to: '/servers', label: 'Servers', show: canSeeServers},
     {to: '/scripts', label: 'Scripts', features: ['scripts', 'scriptsEdit']},
-    {to: '/files', label: 'Files', features: ['files']},
 ]
 
 function Navbar({user, onSignOut, onRefresh, refreshing}) {
@@ -49,7 +48,7 @@ function Navbar({user, onSignOut, onRefresh, refreshing}) {
                 </div>
 
                 <nav className={'navbar-links'}>
-                    {LINKS.filter(link => !link.features || can(user, ...link.features)).map(link => (
+                    {LINKS.filter(link => (!link.features || can(user, ...link.features)) && (!link.show || link.show(user))).map(link => (
                         <NavLink
                             key={link.to}
                             to={link.to}

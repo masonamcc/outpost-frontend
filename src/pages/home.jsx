@@ -3,11 +3,9 @@ import {createPortal} from "react-dom";
 import Keyboard from 'react-simple-keyboard'
 import 'react-simple-keyboard/build/css/index.css'
 import {executeOnTerminal} from "../scripts/server-scripts.js";
-import {runAction} from "../scripts/api.js";
-import {can} from "../scripts/access.js";
+import {can, hasAllServers} from "../scripts/access.js";
 import {save} from "../scripts/database-scripts.js";
 import {processDiscoverResult} from "../scripts/processors/discoverProcessor.js";
-import WakeScreen from "./wake-screen.jsx";
 
 // Values come from shell output as strings; anything non-numeric becomes null.
 function toNumber(value) {
@@ -218,7 +216,7 @@ function StatCard({label, value, unit, detail, percent, loading, neutral}) {
 const newComponentId = () => Date.now()
 
 // Results of a network scan, with an Add button that saves a device to Servers.
-function DiscoverScreen({scan, scanning, onRescan, components, setComponents}) {
+function DiscoverScreen({scan, scanning, onRescan, components, setComponents, canAdd}) {
     const [adding, setAdding] = useState(null) // ip being saved
     const [error, setError] = useState('')
 
@@ -287,7 +285,7 @@ function DiscoverScreen({scan, scanning, onRescan, components, setComponents}) {
                             ? <span className={'discover-tag'}>This server</span>
                             : savedIps.has(device.ip)
                                 ? <span className={'discover-tag'}>Saved</span>
-                                : <button className={'button-small'} onClick={() => addDevice(device)}
+                                : canAdd && <button className={'button-small'} onClick={() => addDevice(device)}
                                           disabled={adding !== null}>
                                     {adding === device.ip ? 'Adding…' : 'Add'}
                                   </button>}
@@ -311,11 +309,10 @@ function Home({user, serverStatus, hostIp, components, setComponents, handleTerm
     const [layout, setLayout] = useState('default')
     const [screen, setScreen] = useState('home')
 
-    const [cifsInstalled, setCifsInstalled] = useState(null) // null = still checking
     const [scan, setScan] = useState(null)
     const [scanning, setScanning] = useState(false)
 
-    // Screen names, e.g. ['home', 'mount']. The last one is the current screen.
+    // Screen names, e.g. ['home', 'discover']. The last one is the current screen.
     const [breadcrumb, setBreadcrumb] = useState(['home'])
 
     const onKeyPress = (button) => {
@@ -323,16 +320,6 @@ function Home({user, serverStatus, hostIp, components, setComponents, handleTerm
             setLayout(layout === 'default' ? 'shift' : 'default')
         }
         if (button === '{enter}') setShow(false)
-    }
-
-    const beginMount = async function () {
-        setScreen('mount')
-        updateBreadcrumb('mount')
-        setCifsInstalled(null)
-        const response = await runAction('mountCheck')
-        // Streams into the terminal panel and gives back the full output.
-        const output = await handleTerminalOutput(response)
-        setCifsInstalled(output.split('\n').some(line => line.includes('mount.cifs')))
     }
 
     const runDiscover = async function () {
@@ -354,11 +341,6 @@ function Home({user, serverStatus, hostIp, components, setComponents, handleTerm
         setScreen('discover')
         updateBreadcrumb('discover')
         if (!scanning) runDiscover()
-    }
-
-    const beginWake = function () {
-        setScreen('wake')
-        updateBreadcrumb('wake')
     }
 
     const updateBreadcrumb = function(crumbName) {
@@ -470,17 +452,6 @@ function Home({user, serverStatus, hostIp, components, setComponents, handleTerm
                                 DISCOVER
                             </label>
                         </button>
-                        <button onClick={beginWake} className={'discover-tile'}
-                                disabled={!can(user, 'wake', 'wol')} title={can(user, 'wake', 'wol') ? undefined : NO_ACCESS}>
-                            <svg className={'tile-icon'} width={'22'} height={'22'} viewBox={'0 0 24 24'} fill={'none'}
-                                 stroke={'currentColor'} strokeWidth={'2'} strokeLinecap={'round'} aria-hidden={'true'}>
-                                <path d={'M12 3v8'}/>
-                                <path d={'M6.34 7.34a8 8 0 1 0 11.32 0'}/>
-                            </svg>
-                            <label>
-                                WAKE
-                            </label>
-                        </button>
                         <QuickTile className={'home-tile'}>
                             <label>
                                 QUICK
@@ -506,17 +477,6 @@ function Home({user, serverStatus, hostIp, components, setComponents, handleTerm
                                 test
                             </label>
                         </button>
-                        <button
-                            onClick={beginMount}
-                            disabled={!can(user, 'mount')}
-                            title={can(user, 'mount') ? undefined : NO_ACCESS}
-                        >
-                            <label>
-                                mount
-                                <br/>
-                                NAS
-                            </label>
-                        </button>
                     </div>
                 }
 
@@ -527,58 +487,10 @@ function Home({user, serverStatus, hostIp, components, setComponents, handleTerm
                         onRescan={runDiscover}
                         components={components}
                         setComponents={setComponents}
+                        canAdd={hasAllServers(user)}
                     />
                 }
 
-                {screen === 'wake' &&
-                    <WakeScreen
-                        user={user}
-                        components={components}
-                        setComponents={setComponents}
-                        hostIp={hostIp}
-                        handleTerminalOutput={handleTerminalOutput}
-                    />
-                }
-
-                {screen === 'mount' &&
-                    <div className={'flex-column gap-1 fade-in'}>
-
-                        <p>"Mounting" attaches a storage device or network share to a folder, so its files show up as part of your normal file tree. </p>
-
-                        {cifsInstalled === null ?
-                            <p className={'stat-detail'}>Checking for cifs-utils…</p>
-                            : cifsInstalled ?
-                            <div className={'flex gap-half'} style={{alignItems: 'center'}}>
-                                <div className={'success-indicator'}/>
-                                <span>CIFS INSTALLED</span>
-                            </div>
-                            :
-                            <div className={'flex gap-1 space-between'} style={{alignItems: 'center'}}>
-                                <p>Looks like you don't have cifs-utils installed. </p>
-                                <button className={'button-small'}>Install CIFS</button>
-                            </div>
-                        }
-
-                        <div className={'grid has-2-col gap-1'}>
-                            <div className={'flex-column gap-half'}>
-                                <h4>Mount</h4>
-                                <select>
-                                    {components?.map((component, index) => (
-                                        <option key={index}>{component.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div className={'flex-column gap-half'}>
-                                <h4>To</h4>
-                                <select>
-                                    {components?.map((component, index) => (
-                                        <option key={index}>{component.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-                }
             </section>
         </div>
     )

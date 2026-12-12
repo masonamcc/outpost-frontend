@@ -16,6 +16,19 @@ export const FEATURES = {
     updates: 'updates',
 }
 
+// False when the user's groups only give them some of the saved servers
+// (then only an admin can add new ones).
+export function hasAllServers(user) {
+    return !!user && (user.isAdmin || user.allServers !== false)
+}
+
+// Features behind the Servers page's tiles; any one of them shows the page.
+const SERVER_FEATURES = ['servers', 'ssh', 'files', 'wake', 'wol', 'mount']
+
+export function canSeeServers(user) {
+    return can(user, ...SERVER_FEATURES)
+}
+
 // True if the user has any one of `features`.
 export function can(user, ...features) {
     if (!user) return false

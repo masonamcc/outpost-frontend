@@ -377,6 +377,135 @@ function GroupAccess({features, groups, onChanged, onDeleteGroup}) {
     )
 }
 
+// ---------- group servers ----------
+
+// Which saved servers each group can use. "All servers" includes ones added later.
+function ServerAccess({servers, groups, onChanged}) {
+    const [saving, setSaving] = useState(false)
+    const [error, setError] = useState('')
+
+    const hasAll = (group) => group.builtIn || group.servers === 'all'
+    const has = (group, key) => hasAll(group) || group.servers.includes(key)
+
+    async function save(group, next) {
+        setSaving(true)
+        setError('')
+        try {
+            await updateGroup(group.id, {servers: next})
+            await onChanged()
+        } catch (err) {
+            setError(err.message)
+        }
+        setSaving(false)
+    }
+
+    // Turning "All servers" off keeps today's servers ticked, so nobody loses
+    // access until you untick some; only servers added later are left out.
+    function toggleAll(group, on) {
+        save(group, on ? 'all' : servers.map(s => s.key))
+    }
+
+    function toggle(group, key, on) {
+        const current = group.servers === 'all' ? [] : group.servers
+        save(group, on ? [...current, key] : current.filter(k => k !== key))
+    }
+
+    return (
+        <div className={'flex-column gap-1'}>
+            <div className={'access-table-wrap'}>
+                <table className={'access-table'}>
+                    <thead>
+                        <tr>
+                            <th scope={'col'} className={'access-feature-head'}>Server</th>
+                            {groups.map(group => (
+                                <th key={group.id} scope={'col'}>
+                                    <div className={'access-group-head'}>
+                                        <span className={'access-group-name'}>{group.name}</span>
+                                        <span className={'stat-detail'}>
+                                            {hasAll(group) ? 'Every server'
+                                                : `${servers.filter(s => group.servers.includes(s.key)).length} of ${servers.length}`}
+                                        </span>
+                                    </div>
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th scope={'row'}>
+                                <span className={'access-feature-name'}>All servers</span>
+                                <span className={'stat-detail'}>Every saved server, including ones added later.</span>
+                            </th>
+                            {groups.map(group => (
+                                <td key={group.id}>
+                                    <Check checked={hasAll(group)} disabled={group.builtIn || saving}
+                                           label={`All servers for ${group.name}`}
+                                           onChange={(on) => toggleAll(group, on)}/>
+                                </td>
+                            ))}
+                        </tr>
+                        {servers.map(server => (
+                            <tr key={server.key}>
+                                <th scope={'row'}>
+                                    <span className={'access-feature-name'}>{server.name}</span>
+                                    <span className={'stat-detail'}>{server.ipAddress}</span>
+                                </th>
+                                {groups.map(group => (
+                                    <td key={group.id}>
+                                        <Check checked={has(group, server.key)}
+                                               disabled={hasAll(group) || saving}
+                                               label={`${server.name} for ${group.name}`}
+                                               onChange={(on) => toggle(group, server.key, on)}/>
+                                    </td>
+                                ))}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+            {!servers.length && <p className={'stat-detail'}>No servers saved yet. Add some on the Servers page.</p>}
+            {error && <p className={'auth-error'}>{error}</p>}
+            <p className={'stat-detail'}>
+                People only see and use the servers their groups allow: browsing files, running scripts, SSH,
+                ping and Wake-on-LAN. Groups without "All servers" can't add new servers or change a server's address.
+            </p>
+        </div>
+    )
+}
+
+// The Server access view on the Servers page (admins only): loads the groups itself.
+export function ServerAccessPanel({refreshUser}) {
+    const [groupData, setGroupData] = useState(null)
+    const [error, setError] = useState('')
+
+    async function reload() {
+        try {
+            setGroupData(await listGroups())
+            setError('')
+        } catch (err) {
+            setError(err.message)
+        }
+    }
+
+    useEffect(() => {
+        listGroups().then(setGroupData).catch(err => setError(err.message))
+    }, [])
+
+    if (error && !groupData) return <p className={'auth-error'}>Couldn't load groups: {error}</p>
+    if (!groupData) return <span className={'skeleton'}/>
+
+    return (
+        <div className={'flex-column gap-1 fade-in'}>
+            <p className={'stat-detail'}>
+                Pick which saved servers each group can use. People in more than one group can use every server
+                their groups allow. Groups and their members are managed in Settings.
+            </p>
+            <ServerAccess servers={groupData.servers || []} groups={groupData.groups}
+                          onChanged={async () => { await reload(); await refreshUser?.() }}/>
+        </div>
+    )
+}
+
 // ---------- page section ----------
 
 export default function UserAdmin({user, refreshUser}) {

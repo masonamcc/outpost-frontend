@@ -7,7 +7,8 @@ import {Check, PasswordInput} from "./user-admin.jsx";
 
 // Browse the files on a saved server over SSH: folders, text previews and
 // downloads. Read-only. The server and folder are in the URL (?server=&path=),
-// so the browser's back and forward buttons work. SSH logins are kept in
+// so the browser's back and forward buttons work. It's shown as the File
+// Explorer view on the Servers page, which keeps its own ?view= in the URL. SSH logins are kept in
 // memory per server until the page is left; they're never saved.
 
 const HIDDEN_KEY = 'outpost-files-show-hidden'
@@ -423,9 +424,15 @@ function sortEntries(entries, {key, desc}) {
 }
 
 export default function Files({components}) {
-    const [params, setParams] = useSearchParams()
+    const [params, setSearchParams] = useSearchParams()
     const serverIp = params.get('server') || ''
     const path = params.get('path') || ''
+
+    // Sets server/path, keeping the page's other parameters (the Servers view).
+    function setParams(next, options) {
+        const merged = Object.fromEntries([...params].filter(([key]) => key !== 'server' && key !== 'path'))
+        setSearchParams({...merged, ...next}, options)
+    }
 
     const servers = (components || []).filter(c => c.ipAddress)
     const server = servers.find(s => s.ipAddress === serverIp)
@@ -599,14 +606,7 @@ export default function Files({components}) {
     const folderCount = visible.filter(isFolder).length
 
     return (
-        <div className={'page'}>
-            <div className={'page-header'}>
-                <div>
-                    <p className={'eyebrow'}>Servers</p>
-                    <h1>Files</h1>
-                </div>
-            </div>
-
+        <div className={'fade-in'}>
             <div className={'files-layout'}>
                 <div className={'flex-column gap-1 files-sidebar'}>
                     <div className={'card flex-column gap-half'}>

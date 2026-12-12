@@ -2,10 +2,15 @@ import '../styles/spacing-styles.css'
 import '../styles/indicator-styles.css'
 import {addAServer, executeOnTerminal, pingServer} from "../scripts/server-scripts.js";
 import {useState} from "react";
+import {useSearchParams} from "react-router";
+import Files from "./files.jsx";
+import WakeScreen from "./wake-screen.jsx";
+import MountScreen from "./mount-screen.jsx";
+import {ServerAccessPanel} from "./user-admin.jsx";
 import Keyboard from 'react-simple-keyboard'
 import {processPingResults} from "../scripts/processors/pingResultProcessor.js";
 import {save} from "../scripts/database-scripts.js";
-import {can} from "../scripts/access.js";
+import {can, hasAllServers} from "../scripts/access.js";
 
 function ServerIcon() {
     return (
@@ -44,10 +49,12 @@ const SCREEN_TITLES = {
     edit: 'Edit server',
 }
 
-function Servers({user, hostIp, components, setComponents, handleTerminalOutput}) {
+// The Saved servers view: the list, adding, editing, SSH and ping.
+function SavedServers({user, components, setComponents, handleTerminalOutput}) {
 
     // "Manage servers" covers add/remove/ping; "SSH to servers" the SSH button.
     const canManage = can(user, 'servers')
+    const canAdd = canManage && hasAllServers(user)
     const canSsh = can(user, 'ssh')
 
     const [screen, setScreen] = useState('overview')
@@ -185,37 +192,22 @@ function Servers({user, hostIp, components, setComponents, handleTerminalOutput}
     }
 
     return (
-        <div className={'page'}>
-            <div className={'page-header'}>
-                <div>
-                    <p className={'eyebrow'}>Infrastructure</p>
-                    <h1>Servers</h1>
-                </div>
+        <div className={'flex-column gap-1 fade-in'}>
+            <div className={'flex space-between gap-half'} style={{alignItems: 'center'}}>
+                <h3>{screen === 'edit' && componentToEdit ? componentToEdit.name : SCREEN_TITLES[screen]}</h3>
                 <div className={'flex gap-half'}>
                     <button
                         className={screen === 'overview' ? 'active-tab' : ''}
                         onClick={() => setScreenName('overview')}
                     >Overview</button>
-                    {canManage && <button
+                    {canAdd && <button
                         className={'btn-primary'}
                         onClick={() => setScreenName('addServer')}
                     >Add Server</button>}
                 </div>
             </div>
 
-            <div className={'card card-row'}>
-                <div className={'flex'} style={{alignItems: 'center', gap: '1rem'}}>
-                    <span className={'card-icon'}><ServerIcon/></span>
-                    <div>
-                        <p className={'eyebrow'} style={{margin: 0}}>Host Server</p>
-                        <h2 className={'mono'}>{hostIp || '—'}</h2>
-                    </div>
-                </div>
-                <span className={'status-badge online'}>This server</span>
-            </div>
-
-            <div className={'card flex-column gap-1'}>
-                <h3>{screen === 'edit' && componentToEdit ? componentToEdit.name : SCREEN_TITLES[screen]}</h3>
+            <div className={'flex-column gap-1'}>
 
                 {screen === 'overview' &&
                     (components?.length ?
@@ -237,11 +229,11 @@ function Servers({user, hostIp, components, setComponents, handleTerminalOutput}
                             ))}
                         </div>
                         :
-                        <p className={'stat-detail'}>No servers saved yet.{canManage && ' Use Add Server to add one.'}</p>
+                        <p className={'stat-detail'}>No servers saved yet.{canAdd && ' Use Add Server to add one.'}</p>
                     )
                 }
 
-                {screen === 'addServer' && canManage &&
+                {screen === 'addServer' && canAdd &&
                     <div className={'flex-column gap-1 fade-in'}>
                         <div className={'grid has-2-col gap-1 form-grid'}>
                             <label>
@@ -392,4 +384,97 @@ function Servers({user, hostIp, components, setComponents, handleTerminalOutput}
         </div>
     )
 }
+// ---------- page ----------
+
+function TileIcon({children}) {
+    return (
+        <svg className={'tile-icon'} width={'22'} height={'22'} viewBox={'0 0 24 24'} fill={'none'}
+             stroke={'currentColor'} strokeWidth={'2'} strokeLinecap={'round'} strokeLinejoin={'round'} aria-hidden={'true'}>
+            {children}
+        </svg>
+    )
+}
+
+// The views behind the tiles (keep SERVER_FEATURES in access.js in step). `features`: any one of them opens it; `admin`: admins only (hidden for others).
+const VIEWS = [
+    {key: 'servers', label: 'servers', features: ['servers', 'ssh'],
+        icon: <><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></>},
+    {key: 'files', label: 'File explorer', features: ['files'],
+        icon: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>},
+    {key: 'wake', label: 'Wake', features: ['wake', 'wol'],
+        icon: <><path d="M12 3v8"/><path d="M6.34 7.34a8 8 0 1 0 11.32 0"/></>},
+    {key: 'mount', label: 'Mount NAS', features: ['mount'],
+        icon: <><path d="M4 6h16v5H4zM4 13h16v5H4z"/><path d="M8 8.5h.01M8 15.5h.01M12 18v3M9 21h6"/></>},
+    {key: 'access', label: 'Server access', admin: true,
+        icon: <><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></>},
+]
+
+const NO_ACCESS = "Your account doesn't have access to this. Ask an admin."
+const allowed = (user, view) => view.admin ? !!user?.isAdmin : can(user, ...view.features)
+
+// Everything server-related: a grid of tiles, each opening a view (like Home's
+// Discover). The open view is in the URL (?view=), so back and forward work.
+function Servers({user, hostIp, components, setComponents, handleTerminalOutput, refreshUser}) {
+    const [params, setParams] = useSearchParams()
+    const view = VIEWS.find(v => v.key === params.get('view') && allowed(user, v)) || null
+
+    const open = (key) => setParams({view: key})
+    const back = () => setParams({})
+
+    return (
+        <div className={'page'}>
+            <div className={'page-header'}>
+                <div>
+                    <p className={'eyebrow'}>Infrastructure</p>
+                    <h1>Servers</h1>
+                </div>
+            </div>
+
+            <div className={'card card-row'}>
+                <div className={'flex'} style={{alignItems: 'center', gap: '1rem'}}>
+                    <span className={'card-icon'}><ServerIcon/></span>
+                    <div>
+                        <p className={'eyebrow'} style={{margin: 0}}>Host Server</p>
+                        <h2 className={'mono'}>{hostIp || '—'}</h2>
+                    </div>
+                </div>
+                <span className={'status-badge online'}>This server</span>
+            </div>
+
+            {/* File explorer brings its own cards, so it isn't wrapped in one. */}
+            <section className={`flex-column gap-1${view?.key === 'files' ? '' : ' card'}`}>
+                <div className={'breadcrumb-bar'}>
+                    <button className={'button-small'} onClick={back} disabled={!view}>Back</button>
+                    <p className={'breadcrumb'}>
+                        <span className={view ? '' : 'current'}>servers</span>
+                        {view && <span className={'current'}>{view.label}</span>}
+                    </p>
+                </div>
+
+                {!view &&
+                    <div className={'grid fullwidth has-4-col gap-half home-grid fade-in'}>
+                        {VIEWS.filter(v => !v.admin || user?.isAdmin).map(v => (
+                            <button key={v.key} className={'discover-tile'} onClick={() => open(v.key)}
+                                    disabled={!allowed(user, v)} title={allowed(user, v) ? undefined : NO_ACCESS}>
+                                <TileIcon>{v.icon}</TileIcon>
+                                <label>{v.label}</label>
+                            </button>
+                        ))}
+                    </div>}
+
+                {view?.key === 'servers' &&
+                    <SavedServers user={user} components={components} setComponents={setComponents}
+                                  handleTerminalOutput={handleTerminalOutput}/>}
+                {view?.key === 'files' && <Files components={components}/>}
+                {view?.key === 'wake' &&
+                    <WakeScreen user={user} components={components} setComponents={setComponents}
+                                hostIp={hostIp} handleTerminalOutput={handleTerminalOutput}/>}
+                {view?.key === 'mount' &&
+                    <MountScreen components={components} handleTerminalOutput={handleTerminalOutput}/>}
+                {view?.key === 'access' && <ServerAccessPanel refreshUser={refreshUser}/>}
+            </section>
+        </div>
+    )
+}
+
 export default Servers
