@@ -201,7 +201,6 @@ function DiscoverScreen({scan, scanning, onRescan, components, setComponents, ca
 }
 
 // Title for a tile the user's groups don't include.
-const NO_ACCESS = "Your account doesn't have access to this. Ask an admin."
 
 function Home({user, components, setComponents, handleTerminalOutput}) {
 
@@ -274,9 +273,9 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
                 </div>
 
                 {screen === 'home' &&
-                    <div className={'grid fullwidth has-4-col gap-half home-grid fade-in'}>
-                        <button onClick={beginDiscover} className={'discover-tile'}
-                                disabled={!can(user, 'discover')} title={can(user, 'discover') ? undefined : NO_ACCESS}>
+                    <div className={'grid fullwidth has-6-col gap-half home-grid fade-in'}>
+                        {can(user, 'discover') &&
+                        <button onClick={beginDiscover} className={'discover-tile'}>
                             <svg className={'tile-icon'} width={'22'} height={'22'} viewBox={'0 0 24 24'} fill={'none'}
                                  stroke={'currentColor'} strokeWidth={'2'} strokeLinecap={'round'} aria-hidden={'true'}>
                                 <circle cx={'12'} cy={'12'} r={'2'}/>
@@ -285,7 +284,7 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
                             <label>
                                 DISCOVER
                             </label>
-                        </button>
+                        </button>}
                         <QuickTile className={'home-tile'}>
                             <label>
                                 QUICK
@@ -301,7 +300,7 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
                                 test
                             </label>
                         </button>
-                        <button className={'span-2-col'}>
+                        <button>
                             <label>
                                 test
                             </label>

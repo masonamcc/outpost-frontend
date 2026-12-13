@@ -42,6 +42,10 @@
     grid-template-columns: repeat(5, 1fr);
 }
 
+.has-6-col {
+    grid-template-columns: repeat(6, 1fr);
+}
+
 .gap-1 {
     gap: 1rem
 }
@@ -399,7 +403,7 @@
     color: var(--muted);
 }
 
-/* ---------- Workspace: host rail + page + terminal panel ---------- */
+/* ---------- Workspace: host rail + page (the terminal is a drawer) ---------- */
 
 .workspace {
     flex: 1;
@@ -409,7 +413,7 @@
     margin: 0 auto;
     padding: 1.5rem;
     display: grid;
-    grid-template-columns: 10.5rem minmax(0, 1fr) minmax(300px, 32%);
+    grid-template-columns: 10.5rem minmax(0, 1fr);
     gap: 1.5rem;
 }
 
@@ -424,19 +428,106 @@
     padding: 0;
 }
 
-/* Desktop: fixed-height app, page and terminal scroll on their own. */
+/* Desktop: fixed-height app, the page scrolls on its own. */
 @media (min-width: 1024px) {
     .app-shell:has(.workspace) {
         height: 100vh;
     }
 }
 
+/* ---------- Terminal drawer ---------- */
+
+/* Floats over the page on the right. Closed, it slides off screen and only
+   its tab (which hangs off its left edge) stays visible. */
+.terminal-drawer {
+    --drawer-gap: 0.75rem;
+    position: fixed;
+    top: var(--drawer-gap);
+    right: var(--drawer-gap);
+    bottom: var(--drawer-gap);
+    z-index: 900;
+    width: min(36rem, calc(100vw - 4rem));
+    transform: translateX(calc(100% + var(--drawer-gap)));
+    transition: transform 0.28s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.terminal-drawer.is-open {
+    transform: none;
+}
+
 .terminal-panel {
     display: flex;
     flex-direction: column;
+    height: 100%;
     min-height: 0;
     padding: 0;
     overflow: hidden;
+    box-shadow: var(--shadow);
+}
+
+.terminal-drawer:not(.is-open) .terminal-panel {
+    box-shadow: none;
+}
+
+/* Centred with top/bottom + auto margins rather than a transform, because
+   the shared button:active style replaces transforms (the tab used to jump
+   on press, so the click missed it). */
+.terminal-tab {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 100%;
+    height: fit-content;
+    margin-block: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 0.4rem;
+    border-right: 0;
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+    background: var(--surface);
+    color: var(--text-h);
+}
+
+.terminal-drawer.is-open .terminal-tab {
+    margin-right: var(--drawer-gap);
+    border-right: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+}
+
+.terminal-tab-icon {
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.terminal-tab-text {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+}
+
+.terminal-tab-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .terminal-drawer {
+        transition: none;
+    }
+}
+
+@media (max-width: 720px) {
+    .terminal-drawer {
+        --drawer-gap: 0.5rem;
+        width: calc(100vw - 3rem);
+    }
 }
 
 .terminal-header {
@@ -498,10 +589,6 @@
 
     .workspace-main {
         overflow: visible;
-    }
-
-    .terminal-panel {
-        height: 40vh;
     }
 }
 
@@ -1027,7 +1114,7 @@ button.active-tab {
     to   { opacity: 1; }
 }
 
-/* Narrower stat cards beside the terminal panel, so all four fit on one row. */
+/* Narrower stat cards, so all four fit on one row. */
 .workspace .stat-grid {
     grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
 }
@@ -1150,7 +1237,7 @@ button.active-tab {
 /* ==========================================================================
    Short, wide displays (e.g. a 1200x400 rack screen)
    Everything fits on one screen with no scrolling:
-   [ host rail ] [ page, e.g. tiles sized to fill the height ] [ terminal ]
+   [ host rail ] [ page, e.g. tiles sized to fill the height ]
    ========================================================================== */
 
 @media (max-height: 520px) and (min-width: 900px) {
@@ -1160,7 +1247,7 @@ button.active-tab {
     }
 
     .workspace {
-        grid-template-columns: 8.75rem minmax(0, 1fr) minmax(240px, 26%);
+        grid-template-columns: 8.75rem minmax(0, 1fr);
         gap: 0.6rem;
         padding: 0.6rem;
     }

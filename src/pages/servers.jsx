@@ -384,7 +384,8 @@ function TileIcon({children}) {
     )
 }
 
-// The views behind the tiles (keep SERVER_FEATURES in access.js in step). `features`: any one of them opens it; `admin`: admins only (hidden for others).
+// The views behind the tiles (keep SERVER_FEATURES in access.js in step). `features`: any one of them opens it; `admin`: admins only.
+// Tiles the user can't open aren't shown at all.
 const VIEWS = [
     {key: 'servers', label: 'servers', features: ['servers', 'ssh'],
         icon: <><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></>},
@@ -398,7 +399,6 @@ const VIEWS = [
         icon: <><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></>},
 ]
 
-const NO_ACCESS = "Your account doesn't have access to this. Ask an admin."
 const allowed = (user, view) => view.admin ? !!user?.isAdmin : can(user, ...view.features)
 
 // Everything server-related: a grid of tiles, each opening a view (like Home's
@@ -424,9 +424,8 @@ function Servers({user, hostIp, components, setComponents, handleTerminalOutput,
 
                 {!view &&
                     <div className={'grid fullwidth has-4-col gap-half home-grid fade-in'}>
-                        {VIEWS.filter(v => !v.admin || user?.isAdmin).map(v => (
-                            <button key={v.key} className={'discover-tile'} onClick={() => open(v.key)}
-                                    disabled={!allowed(user, v)} title={allowed(user, v) ? undefined : NO_ACCESS}>
+                        {VIEWS.filter(v => allowed(user, v)).map(v => (
+                            <button key={v.key} className={'discover-tile'} onClick={() => open(v.key)}>
                                 <TileIcon>{v.icon}</TileIcon>
                                 <label>{v.label}</label>
                             </button>

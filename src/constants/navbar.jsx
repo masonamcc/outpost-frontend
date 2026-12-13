@@ -1,8 +1,10 @@
+import {useEffect, useState} from "react";
 import {NavLink} from "react-router";
 import '../styles/navbar-styles.css'
 import Logo from "./logo.jsx";
 import UpdateNotice, {REFRESH_EVENT} from "./update-notice.jsx";
 import {can, canSeeServers} from "../scripts/access.js";
+import {apiFetch} from "../scripts/api.js";
 
 const VERSION = import.meta.env.VITE_OUTPOST_VERSION
 const BUILT = new Date(import.meta.env.VITE_OUTPOST_BUILT).toLocaleString(undefined, {
@@ -16,6 +18,81 @@ const LINKS = [
     {to: '/servers', label: 'Servers', show: canSeeServers},
     {to: '/scripts', label: 'Scripts', features: ['scripts', 'scriptsEdit']},
 ]
+
+const HM = {hour: '2-digit', minute: '2-digit'}
+const ms = (date) => date.getSeconds() * 1000 + date.getMilliseconds()
+
+// The Outpost server's clock: { skew (server ms - this device's ms), offsetMinutes, zone },
+// or null until known (or if the backend is too old to have /time).
+function useServerTime() {
+    const [server, setServer] = useState(null)
+    useEffect(() => {
+        async function load() {
+            try {
+                const sent = Date.now()
+                const response = await apiFetch('/time')
+                if (!response.ok) return
+                const data = await response.json()
+                const received = Date.now()
+                setServer({skew: data.now - (sent + received) / 2, offsetMinutes: data.offsetMinutes, zone: data.zone})
+            } catch { /* keep the last one */ }
+        }
+        load()
+        const timer = setInterval(load, 10 * 60_000)
+        window.addEventListener(REFRESH_EVENT, load)
+        return () => {
+            clearInterval(timer)
+            window.removeEventListener(REFRESH_EVENT, load)
+        }
+    }, [])
+    return server
+}
+
+function formatOffset(minutes) {
+    const sign = minutes < 0 ? '-' : '+'
+    const abs = Math.abs(minutes)
+    return `UTC${sign}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`
+}
+
+// This device's time and the Outpost server's, HH:MM each. Wakes on the next
+// minute change of either.
+function Clock() {
+    const server = useServerTime()
+    const [now, setNow] = useState(() => new Date())
+
+    useEffect(() => {
+        const wait = (date) => {
+            const local = 60_000 - ms(date)
+            const remote = server ? 60_000 - ms(new Date(date.getTime() + server.skew)) : local
+            return Math.min(local, remote) + 50
+        }
+        let timer = setTimeout(function tick() {
+            const date = new Date()
+            setNow(date)
+            timer = setTimeout(tick, wait(date))
+        }, wait(new Date()))
+        return () => clearTimeout(timer)
+    }, [server])
+
+    // The server's wall-clock time: its clock shifted into its timezone, shown as UTC.
+    const serverWall = server && new Date(now.getTime() + server.skew + server.offsetMinutes * 60_000)
+    const serverTitle = server && `Outpost server time (${[server.zone, formatOffset(server.offsetMinutes)].filter(Boolean).join(', ')})`
+
+    return (
+        <div className={'navbar-clock'}>
+            <time className={'navbar-clock-item'} dateTime={now.toISOString()}
+                  title={`This device: ${now.toLocaleDateString(undefined, {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'})}`}>
+                <span className={'navbar-clock-label'}>Local</span>
+                {now.toLocaleTimeString(undefined, HM)}
+            </time>
+            {server &&
+                <time className={'navbar-clock-item'} title={serverTitle}>
+                    <span className={'navbar-clock-label'}>Server</span>
+                    {serverWall.toLocaleTimeString(undefined, {...HM, timeZone: 'UTC'})}
+                </time>}
+        </div>
+    )
+}
 
 function Navbar({user, onSignOut, onRefresh, refreshing}) {
     function refresh() {
@@ -69,6 +146,7 @@ function Navbar({user, onSignOut, onRefresh, refreshing}) {
                         <span className={'navbar-username'}>{user?.username}</span>
                     </div>
                     <button onClick={onSignOut}>Sign out</button>
+                    <Clock/>
                 </div>
             </div>
         </header>

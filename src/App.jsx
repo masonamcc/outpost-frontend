@@ -95,6 +95,8 @@ function NoAccess() {
   )
 }
 
+const TERMINAL_KEY = 'outpost-terminal-open'
+
 function Dashboard({user, refreshUser}) {
 
   const terminalRef = useRef(null)
@@ -111,9 +113,28 @@ function Dashboard({user, refreshUser}) {
   function appendTerminal(text) {
     const id = nextTerminalId.current++
     setTerminalOutput(prev => [...prev, {id, text}])
+    flagUnread()
     return id
   }
   const [components, setComponents] = useState([])
+
+  // The terminal slides out over the page from the right. Open/closed is
+  // remembered in this browser; the tab shows a dot for output that arrived
+  // while it was closed.
+  const [terminalOpen, setTerminalOpen] = useState(() => localStorage.getItem(TERMINAL_KEY) === '1')
+  const [terminalUnread, setTerminalUnread] = useState(false)
+  const terminalOpenRef = useRef(terminalOpen) // for output streaming in after a toggle
+
+  function flagUnread() {
+    if (!terminalOpenRef.current) setTerminalUnread(true)
+  }
+
+  function toggleTerminal(open = !terminalOpen) {
+    setTerminalOpen(open)
+    terminalOpenRef.current = open
+    localStorage.setItem(TERMINAL_KEY, open ? '1' : '0')
+    if (open) setTerminalUnread(false)
+  }
 
   const canSeeStats = can(user, 'dashboard')
 
@@ -163,6 +184,7 @@ function Dashboard({user, refreshUser}) {
       const chunk = decoder.decode(value, { stream: true })
       fullOutput += chunk
       setTerminalOutput(prev => prev.map(entry => entry.id === id ? {...entry, text: entry.text + chunk} : entry))
+      flagUnread()
     }
 
     return fullOutput
@@ -182,6 +204,20 @@ function Dashboard({user, refreshUser}) {
   useEffect(() => {
     terminalRef.current?.scrollTo(0, terminalRef.current.scrollHeight)
   }, [terminalOutput])
+
+  // Ctrl+` toggles the terminal; Esc closes it (unless a dialog is open).
+  useEffect(() => {
+    function onKey(e) {
+      if (e.key === '`' && e.ctrlKey) {
+        e.preventDefault()
+        toggleTerminal()
+      } else if (e.key === 'Escape' && terminalOpen && !document.querySelector('.modal')) {
+        toggleTerminal(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }) // re-attached each render, so it sees the current state
 
   const shared = {user, components, setComponents, handleTerminalOutput, appendTerminal}
 
@@ -205,11 +241,24 @@ function Dashboard({user, refreshUser}) {
           </Routes>
         </div>
 
-        {/*Terminal*/}
-        <aside className={'card terminal-panel'}>
+      </main>
+
+      {/*Terminal: a drawer over the page, with its tab on the screen edge*/}
+      <div className={`terminal-drawer${terminalOpen ? ' is-open' : ''}`}>
+        <button type={'button'} className={'terminal-tab'} onClick={() => toggleTerminal()}
+                aria-expanded={terminalOpen} aria-controls={'terminal-panel'}
+                title={`${terminalOpen ? 'Hide' : 'Show'} the terminal (Ctrl+\`)`}>
+          <span className={'terminal-tab-icon'} aria-hidden={'true'}>{'>_'}</span>
+          <span className={'terminal-tab-text'}>Terminal</span>
+          {terminalUnread && <span className={'terminal-tab-dot'} aria-label={'New output'}/>}
+        </button>
+        <aside id={'terminal-panel'} className={'card terminal-panel'} aria-label={'Terminal'} inert={!terminalOpen}>
           <div className={'terminal-header'}>
             <span className={'userHostName'}>{userHostname || 'terminal'}</span>
-            <button className={'btn-ghost button-small'} onClick={() => setTerminalOutput([])}>Clear</button>
+            <div className={'flex gap-half'}>
+              <button className={'btn-ghost button-small'} onClick={() => setTerminalOutput([])}>Clear</button>
+              <button className={'btn-ghost button-small'} onClick={() => toggleTerminal(false)} aria-label={'Hide the terminal'}>✕</button>
+            </div>
           </div>
           <div ref={terminalRef} className={'terminalOutput'}>
             {terminalOutput.map(entry => (
@@ -217,7 +266,7 @@ function Dashboard({user, refreshUser}) {
             ))}
           </div>
         </aside>
-      </main>
+      </div>
     </div>
   )
 }
