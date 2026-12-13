@@ -360,7 +360,7 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
 
     return (
         <div className={'page home-page'}>
-            <section className={'card flex-column gap-1 home-actions'}>
+            <section className={' flex-column gap-1 home-actions'}>
                 <div className={'breadcrumb-bar'}>
                     <button className={'button-small'}
                         onClick={previousBreadcrumb}
