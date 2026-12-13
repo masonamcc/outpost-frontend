@@ -7,11 +7,13 @@
 //                         -> { path, size, truncated, binary, content }
 //                         The first MAX_PREVIEW bytes, for showing in the browser.
 //   POST /files/download  { ...login, path } -> the file's bytes
+//   POST /files/upload    body: the file; header X-Outpost-Upload: base64 JSON { ...login, dir, name }
+//                         -> { ok: true }. Needs "Upload, copy, move and delete files".
 //   POST /files/delete    { ...login, dir, names } -> { ok: true }
-//                         Deletes entries of one folder. Needs "Copy, move and delete files".
+//                         Deletes entries of one folder. Needs "Upload, copy, move and delete files".
 //   POST /files/transfer  { from: {...login, dir}, to: {...login, dir}, names, mode }
 //                         Copies or moves entries of one folder to a folder on
-//                         the same or another server. Needs "Copy, move and delete files".
+//                         the same or another server. Needs "Upload, copy, move and delete files".
 //
 // All need the "Browse files" feature. Every request logs in again with the
 // password it's given; nothing is kept between requests. (SSH connection
@@ -124,6 +126,24 @@ const quoteAll = (names) => names.map(shellQuote).join(' ');
 const EXISTS = 72;
 const SUDO_FAILED = 73;
 const INTO_ITSELF = 74;
+const INCOMPLETE = 75;
+
+// Writes stdin to a temporary file in dir, then renames it to name, so a cut-off
+// upload never leaves a half file under the real name. Refuses to replace anything.
+function uploadScript(dir, name, size) {
+    return `
+cd -- ${shellQuote(dir)} 2>/dev/null || { [ -e ${shellQuote(dir)} ] && exit ${WRONG_KIND}; exit ${NOT_FOUND}; }
+n=${shellQuote(name)}
+if [ -e "$n" ] || [ -L "$n" ]; then exit ${EXISTS}; fi
+t=".outpost-upload.$$"
+cat > "$t" 2>/dev/null || { rm -f "$t"; exit ${NO_PERMISSION}; }
+got=$(wc -c < "$t" | tr -d ' ')
+if [ "$got" != ${size} ]; then rm -f "$t"; exit ${INCOMPLETE}; fi
+if [ -e "$n" ] || [ -L "$n" ]; then rm -f "$t"; exit ${EXISTS}; fi
+mv -- "$t" "$n" 2>/dev/null || { rm -f "$t"; exit ${NO_PERMISSION}; }
+exit 0
+`;
+}
 
 function transferError(code, sudo, side) {
     const where = side === 'to' ? 'the destination' : 'the source';
@@ -352,7 +372,8 @@ module.exports = function filesRouter({ hostSpawn }) {
     const router = express.Router();
     router.use(access.requirePermission('files'));
     // Only servers the user's groups allow (/transfer checks both of its own).
-    router.use((req, res, next) => req.path === '/transfer' ? next() : access.requireServer(req, res, next));
+    // (/upload's body is the file, so it checks its server itself.)
+    router.use((req, res, next) => req.path === '/transfer' || req.path === '/upload' ? next() : access.requireServer(req, res, next));
 
     router.post('/list', handle(async (req, res) => {
         const { sudo, path, command } = request(req.body, true);
@@ -430,6 +451,60 @@ module.exports = function filesRouter({ hostSpawn }) {
         // The browser gave up (or navigated away): stop reading the file.
         res.on('close', () => {
             if (proc.exitCode === null && proc.signalCode === null) killGroup(proc);
+        });
+    }));
+
+    // POST /files/upload, body: the file's bytes (application/octet-stream).
+    // Header X-Outpost-Upload: base64 of JSON { user, password, ipAddress, sudo, dir, name }.
+    // One file per request; never replaces an existing file. -> { ok: true }
+    router.post('/upload', access.requirePermission('filesWrite'), handle(async (req, res) => {
+        let info;
+        try {
+            info = JSON.parse(Buffer.from(String(req.get('X-Outpost-Upload') || ''), 'base64').toString('utf8'));
+        } catch {
+            throw new ActionError('Missing upload details');
+        }
+        const login = requireSshLogin(info);
+        const sudo = info?.sudo === true;
+        const dir = cleanPath(info?.dir);
+        const [name] = cleanNames([info?.name]);
+        const size = Number(req.get('Content-Length'));
+        if (!Number.isSafeInteger(size) || size < 0) throw new ActionError('Uploads need a Content-Length');
+
+        const denied = access.deniedTarget(req.user, { ips: [login.ipAddress] });
+        if (denied) return res.status(403).json({ error: access.noServerAccess(denied) });
+
+        console.log(`${req.user.username}: upload ${name} (${size} bytes) to ${login.ipAddress}:${dir}`);
+        const proc = hostSpawn(sshExec(login, remoteWithInput(uploadScript(dir, name, size), sudo), 'stream'));
+        let stderr = '';
+        let finished = false;
+        proc.stdout.resume();
+        proc.stderr.on('data', (data) => { if (stderr.length < 16384) stderr += data; });
+        proc.stdin.on('error', () => { /* it exited early; its exit code says why */ });
+        proc.on('error', (err) => { stderr += err.message; });
+        if (sudo) proc.stdin.write(`${login.password}\n`);
+        req.pipe(proc.stdin);
+
+        // The browser gave up: stop, and the size check removes the partial file.
+        req.on('close', () => { if (!req.complete && !finished) killGroup(proc); });
+
+        proc.on('close', (code) => {
+            finished = true;
+            req.unpipe(proc.stdin);
+            req.resume(); // throw away whatever is still coming, so the answer gets through
+            if (res.headersSent) return;
+            if (code === 0) return res.json({ ok: true });
+            if (code === EXISTS) return res.status(409).json({ error: `${name} is already there.` });
+            if (code === INCOMPLETE) return res.status(400).json({ error: `${name} didn't arrive in full, so it wasn't saved.` });
+            if (code === NO_PERMISSION) {
+                return res.status(400).json({
+                    error: sudo
+                        ? 'Permission denied, even with sudo.'
+                        : "Permission denied: you can't write to this folder. Log in again with sudo to upload here.",
+                });
+            }
+            if (code === SUDO_FAILED) return res.status(502).json({ error: "sudo didn't accept the password.", output: '', exitCode: code });
+            fail(res, { code, stderr, timedOut: false }, 'list', sudo);
         });
     }));
 

@@ -34,7 +34,7 @@ const FEATURES = [
     { key: 'scripts', label: 'Run scripts', description: 'Run saved scripts on saved servers (with their own SSH login).' },
     { key: 'scriptsEdit', label: 'Write scripts', description: 'Write, save, change and delete scripts, and run unsaved ones.' },
     { key: 'files', label: 'Browse files', description: 'Browse, view and download files on saved servers (with their own SSH login).' },
-    { key: 'filesWrite', label: 'Copy, move and delete files', description: 'Copy, move and delete files and folders on and between saved servers. Needs Browse files too.' },
+    { key: 'filesWrite', label: 'Upload, copy, move and delete files', description: 'Upload files to saved servers, and copy, move and delete files and folders on and between them. Needs Browse files too.' },
     { key: 'mount', label: 'Mount NAS', description: 'Use the Mount NAS tool.' },
     { key: 'updates', label: 'Install updates', description: 'Install new versions of Outpost.' },
 ];
