@@ -1,6 +1,12 @@
 import {useState, useEffect, useRef} from 'react'
 import './styles/navbar-styles.css'
 import './styles/global-styles.css'
+import './styles/theme-plain.css'
+import './styles/theme-professional.css'
+import './styles/theme-enterprise.css'
+import './styles/theme-paper.css'
+import './styles/theme-cozy.css'
+import './styles/theme-phosphor.css'
 import Home from "./pages/home.jsx";
 import {Navigate, Route, Routes, useLocation} from "react-router";
 import Settings from "./pages/settings.jsx";

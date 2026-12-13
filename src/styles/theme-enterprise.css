@@ -1,0 +1,202 @@
+/* ==========================================================================
+   Enterprise theme: <html data-theme="enterprise"> (scripts/theme.js).
+   Light, dense and square-ish, with a dark navy header, like an admin
+   console. theme-plain.css has already removed the tactical decorations;
+   this file sets the palette and shapes. The light-theme fixes (dark terminal,
+   white inputs...) are in theme-plain.css.
+   ========================================================================== */
+
+:root[data-theme='enterprise'] {
+    --bg: #f2f4f7;
+    --surface: #ffffff;
+    --surface-2: #f6f7f9;
+    --surface-hover: #eceff3;
+    --border: #dde1e7;
+    --border-strong: #c5ccd6;
+
+    --text: #3f4a59;
+    --text-h: #111827;
+    --muted: #677285;
+
+    --accent-rgb: 15, 98, 254;
+    --accent-hover: #0050e6;
+    --accent-bg: rgba(var(--accent-rgb), 0.07);
+    --accent-border: rgba(var(--accent-rgb), 0.35);
+    --success: #198038;
+    --success-bg: #defbe6;
+    --warning: #8e6a00;
+    --warning-bg: #fcf4d6;
+    --danger: #da1e28;
+    --danger-bg: #fff1f1;
+
+    --radius: 4px;
+    --radius-sm: 3px;
+    --shadow: 0 2px 6px rgba(16, 24, 40, 0.08), 0 12px 32px rgba(16, 24, 40, 0.16);
+    --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+
+    --navy: #141a2e;
+    --sans: 'Segoe UI Variable Text', 'Segoe UI', 'IBM Plex Sans', 'Inter', system-ui, Roboto, sans-serif;
+
+    font-size: 14px;
+}
+
+:where(:root[data-theme='enterprise']) :is(input:focus, select:focus) {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* ---------- Buttons ---------- */
+
+:where(:root[data-theme='enterprise']) button {
+    background: var(--surface);
+    border-color: var(--border-strong);
+}
+
+:where(:root[data-theme='enterprise']) button:hover:not(:disabled) {
+    background: var(--surface-hover);
+}
+
+:where(:root[data-theme='enterprise']) button.btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+:where(:root[data-theme='enterprise']) button.btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+}
+
+:where(:root[data-theme='enterprise']) button.btn-ghost {
+    background: transparent;
+    border-color: transparent;
+}
+
+:where(:root[data-theme='enterprise']) button.btn-ghost:hover:not(:disabled) {
+    background: var(--surface-hover);
+}
+
+:where(:root[data-theme='enterprise']) :is(button.active-tab, .theme-option.is-active) {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+}
+
+/* ---------- Surfaces ---------- */
+
+:root[data-theme='enterprise'] .modal {
+    background: rgba(17, 24, 39, 0.45);
+}
+
+:root[data-theme='enterprise'] .modal-content {
+    border-color: var(--border);
+}
+
+/* Section headings: a little heavier on white. */
+:root[data-theme='enterprise'] :is(.card > h3, .card > .card-row h3, .card > .flex > h3, .card-title) {
+    font-size: 1rem;
+}
+
+:root[data-theme='enterprise'] .eyebrow {
+    color: var(--muted);
+    font-weight: 600;
+}
+
+/* Tags: tinted rectangles with a coloured border. */
+:root[data-theme='enterprise'] .status-badge.online {
+    border-color: #a7f0ba;
+}
+
+:root[data-theme='enterprise'] .status-badge.offline {
+    border-color: #ffd7d9;
+}
+
+:root[data-theme='enterprise'] .meter {
+    background: var(--surface-hover);
+}
+
+/* ---------- Navbar: dark navy header ---------- */
+
+/* Dark tokens inside the header only, so its buttons and text follow. */
+:root[data-theme='enterprise'] .navbar {
+    --text: #c3cad8;
+    --text-h: #ffffff;
+    --muted: #8a93a6;
+    --surface: #1d2540;
+    --surface-2: #232c4a;
+    --surface-hover: #2a3456;
+    --border: #2a3456;
+    --border-strong: #3a4670;
+    --accent-bg: rgba(255, 255, 255, 0.08);
+    border-bottom: 0;
+    background: var(--navy);
+}
+
+:root[data-theme='enterprise'] .navbar-brand svg {
+    color: #78a9ff;
+}
+
+:root[data-theme='enterprise'] .nav-link {
+    padding: 0.85rem 0.9rem;
+    border-radius: 0;
+    color: var(--text);
+    box-shadow: inset 0 -3px 0 transparent;
+}
+
+:root[data-theme='enterprise'] .nav-link:hover {
+    background: var(--surface-2);
+    color: var(--text-h);
+    box-shadow: inset 0 -3px 0 transparent;
+}
+
+:root[data-theme='enterprise'] .nav-link.active {
+    background: var(--surface-2);
+    color: var(--text-h);
+    box-shadow: inset 0 -3px 0 #78a9ff;
+}
+
+:root[data-theme='enterprise'] .navbar-inner {
+    padding-block: 0;
+}
+
+:root[data-theme='enterprise'] .avatar {
+    background: #78a9ff;
+    color: var(--navy);
+}
+
+:root[data-theme='enterprise'] .update-pill {
+    border-color: #78a9ff;
+    color: #fff;
+}
+
+:root[data-theme='enterprise'] .update-dot {
+    background: #78a9ff;
+}
+
+/* ---------- QUICK: a solid brand-blue tile ---------- */
+
+:root[data-theme='enterprise'] :is(.home-grid > .quick-tile, .quick-overlay) {
+    border-color: var(--accent);
+    background: var(--accent);
+}
+
+:root[data-theme='enterprise'] .home-grid > .quick-tile:hover {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+}
+
+:root[data-theme='enterprise'] .quick-fx {
+    background: none;
+}
+
+:root[data-theme='enterprise'] :is(.quick-tile > label, .quick-overlay-label label, .quick-prompt) {
+    color: #fff;
+}
+
+:root[data-theme='enterprise'] .quick-overlay .quick-close {
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    background: transparent;
+    color: #fff;
+}
+
+:root[data-theme='enterprise'] .quick-overlay .quick-close:hover {
+    background: rgba(255, 255, 255, 0.15);
+}

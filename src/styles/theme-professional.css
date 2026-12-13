@@ -1,0 +1,108 @@
+/* ==========================================================================
+   Professional theme: <html data-theme="professional"> (scripts/theme.js).
+   Dark, calm and rounded. theme-plain.css has already removed the tactical
+   decorations; this file sets the palette and shapes.
+   ========================================================================== */
+
+:root[data-theme='professional'] {
+    --bg: #0b0d12;
+    --surface: #12151c;
+    --surface-2: #181c25;
+    --surface-hover: #1f2430;
+    --border: #222734;
+    --border-strong: #2e3443;
+
+    --text: #a3aabb;
+    --text-h: #eef1f6;
+    --muted: #6c7487;
+
+    --accent-rgb: 104, 145, 255;
+    --accent-hover: #86a7ff;
+    --success: #3fb950;
+    --success-bg: rgba(63, 185, 80, 0.12);
+    --warning: #d8a23a;
+    --warning-bg: rgba(216, 162, 58, 0.12);
+    --danger: #f0584e;
+    --danger-bg: rgba(240, 88, 78, 0.12);
+
+    --radius: 10px;
+    --radius-sm: 7px;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -8px rgba(0, 0, 0, 0.55);
+    --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+:where(:root[data-theme='professional']) :is(input:focus, select:focus) {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+:where(:root[data-theme='professional']) :is(button:focus-visible, input:focus-visible, a:focus-visible) {
+    outline-width: 2px;
+}
+
+:root[data-theme='professional'] .modal {
+    background: rgba(6, 8, 12, 0.65);
+    backdrop-filter: blur(3px);
+}
+
+/* Pills */
+:root[data-theme='professional'] :is(.status-badge, .discover-tag, .wake-tag, .meter, .navbar-version) {
+    border-radius: 999px;
+}
+
+:where(:root[data-theme='professional']) button.warning {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #fff;
+}
+
+:where(:root[data-theme='professional']) button.warning:hover:not(:disabled) {
+    background: #d9463d;
+    border-color: #d9463d;
+    color: #fff;
+}
+
+/* ---------- Navbar ---------- */
+
+:root[data-theme='professional'] .navbar {
+    background: rgba(11, 13, 18, 0.85);
+    backdrop-filter: blur(8px);
+}
+
+:root[data-theme='professional'] .nav-link {
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    box-shadow: none;
+    transition: background 0.15s, color 0.15s;
+}
+
+:root[data-theme='professional'] .nav-link:hover {
+    background: var(--surface-2);
+    color: var(--text-h);
+    box-shadow: none;
+}
+
+:root[data-theme='professional'] .nav-link.active {
+    background: var(--accent-bg);
+    color: var(--accent);
+    box-shadow: none;
+}
+
+/* ---------- QUICK: a quiet accent wash ---------- */
+
+:root[data-theme='professional'] :is(.home-grid > .quick-tile, .quick-overlay) {
+    border-color: var(--accent-border);
+    background: var(--surface);
+}
+
+:root[data-theme='professional'] .quick-fx {
+    background: radial-gradient(120% 120% at 100% 0%, rgba(var(--accent-rgb), 0.22), transparent 60%);
+}
+
+:root[data-theme='professional'] :is(.quick-tile > label, .quick-overlay-label label) {
+    color: var(--text-h);
+}
+
+:root[data-theme='professional'] .quick-overlay .quick-close {
+    border-radius: 50%;
+}

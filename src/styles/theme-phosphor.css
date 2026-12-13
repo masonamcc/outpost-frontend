@@ -1,0 +1,186 @@
+/* ==========================================================================
+   Phosphor theme: <html data-theme="phosphor"> (scripts/theme.js).
+   An old green-screen terminal: everything in mono, green on black, faint
+   scanlines and glow, inverse-video highlights. Built on the tactical base
+   (data-base="tactical"), so it keeps the mono caps labels and the scope.
+   ========================================================================== */
+
+:root[data-theme='phosphor'] {
+    --bg: #040704;
+    --surface: #071008;
+    --surface-2: #0b180e;
+    --surface-hover: #112416;
+    --border: #18361f;
+    --border-strong: #255232;
+    --grid-line: transparent;
+
+    --text: #6fd683;
+    --text-h: #b4ffc3;
+    --muted: #3f8350;
+
+    --accent-rgb: 57, 255, 106;
+    --accent-hover: #8bffa8;
+    --success: #39ff6a;
+    --success-bg: rgba(57, 255, 106, 0.1);
+    --warning: #e8d44d;
+    --warning-bg: rgba(232, 212, 77, 0.1);
+    --danger: #ff5f56;
+    --danger-bg: rgba(255, 95, 86, 0.1);
+
+    --radius: 0;
+    --radius-sm: 0;
+    --sans: var(--mono);
+    font-size: 14px;
+    text-shadow: 0 0 3px rgba(57, 255, 106, 0.35);
+}
+
+/* Scanlines over the whole screen. */
+:root[data-theme='phosphor'] body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px);
+}
+
+:root[data-theme='phosphor'] h1 {
+    letter-spacing: 0.08em;
+}
+
+/* Prompts instead of the // marker. */
+:root[data-theme='phosphor'] .eyebrow::before {
+    content: '> ';
+}
+
+:root[data-theme='phosphor'] .card {
+    --tick: transparent;
+    border-style: solid;
+}
+
+:root[data-theme='phosphor'] :is(.home-grid > button, .home-grid > .home-tile) {
+    border-style: dashed;
+    border-color: var(--border-strong);
+}
+
+/* ---------- Inverse video for anything chosen or hovered ---------- */
+
+:where(:root[data-theme='phosphor']) button {
+    background: transparent;
+    border-color: var(--border-strong);
+    color: var(--text-h);
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: 0.8rem;
+}
+
+:where(:root[data-theme='phosphor']) button:hover:not(:disabled),
+:root[data-theme='phosphor'] .home-grid > button:hover:not(:disabled) {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+    text-shadow: none;
+}
+
+:root[data-theme='phosphor'] .home-grid > button:hover:not(:disabled) :is(label, .tile-icon) {
+    color: var(--bg);
+}
+
+:where(:root[data-theme='phosphor']) button.btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+    text-shadow: none;
+}
+
+:where(:root[data-theme='phosphor']) button.btn-ghost {
+    border-color: transparent;
+}
+
+:where(:root[data-theme='phosphor']) button.warning {
+    background: transparent;
+    border-color: var(--danger);
+    color: var(--danger);
+}
+
+:where(:root[data-theme='phosphor']) button.warning:hover:not(:disabled) {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: var(--bg);
+}
+
+:root[data-theme='phosphor'] ::selection {
+    background: var(--accent);
+    color: var(--bg);
+    text-shadow: none;
+}
+
+:where(:root[data-theme='phosphor']) :is(input, select) {
+    background: var(--bg);
+    border-color: var(--border-strong);
+    caret-color: var(--accent);
+}
+
+/* ---------- Navbar: [ TAB ] ---------- */
+
+:root[data-theme='phosphor'] .navbar {
+    background: var(--bg);
+    border-bottom: 1px dashed var(--border-strong);
+}
+
+:root[data-theme='phosphor'] .nav-link {
+    box-shadow: none;
+}
+
+:root[data-theme='phosphor'] .nav-link::before {
+    content: '\00a0';
+}
+
+:root[data-theme='phosphor'] .nav-link::after {
+    content: '\00a0';
+}
+
+:root[data-theme='phosphor'] .nav-link:hover {
+    box-shadow: none;
+    color: var(--text-h);
+}
+
+:root[data-theme='phosphor'] .nav-link.active {
+    box-shadow: none;
+    color: var(--accent);
+}
+
+:root[data-theme='phosphor'] .nav-link.active::before {
+    content: '[';
+}
+
+:root[data-theme='phosphor'] .nav-link.active::after {
+    content: ']';
+}
+
+:root[data-theme='phosphor'] .avatar {
+    border-color: var(--accent);
+    background: transparent;
+}
+
+/* ---------- Terminal: blends right in ---------- */
+
+:root[data-theme='phosphor'] .terminalOutput pre {
+    color: var(--text-h);
+}
+
+:root[data-theme='phosphor'] .userHostName {
+    color: var(--accent);
+}
+
+/* ---------- QUICK: the scope, in green ---------- */
+
+:root[data-theme='phosphor'] :is(.home-grid > .quick-tile, .quick-overlay) {
+    border-style: solid;
+    border-color: var(--accent);
+}
+
+:root[data-theme='phosphor'] .quick-overlay .quick-close {
+    font-family: var(--mono);
+}

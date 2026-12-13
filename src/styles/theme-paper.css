@@ -1,0 +1,194 @@
+/* ==========================================================================
+   Paper theme: <html data-theme="paper"> (scripts/theme.js).
+   Warm and editorial: cream paper, ink text, serif headings, terracotta
+   accent, ruled lines instead of shadows. Built on theme-plain.css.
+   ========================================================================== */
+
+:root[data-theme='paper'] {
+    --bg: #f6f1e7;
+    --surface: #fbf8f2;
+    --surface-2: #f2ece0;
+    --surface-hover: #ebe3d4;
+    --border: #e0d6c4;
+    --border-strong: #c9bba3;
+
+    --text: #4a4237;
+    --text-h: #1f1a14;
+    --muted: #857a67;
+
+    --accent-rgb: 193, 80, 46;
+    --accent-hover: #a5401f;
+    --accent-bg: rgba(var(--accent-rgb), 0.08);
+    --accent-border: rgba(var(--accent-rgb), 0.4);
+    --success: #3f7d3a;
+    --success-bg: rgba(63, 125, 58, 0.1);
+    --warning: #9a6b00;
+    --warning-bg: rgba(154, 107, 0, 0.1);
+    --danger: #b3261e;
+    --danger-bg: rgba(179, 38, 30, 0.08);
+
+    --radius: 2px;
+    --radius-sm: 2px;
+    --shadow: 0 1px 0 var(--border-strong), 0 16px 40px -16px rgba(60, 40, 20, 0.3);
+    --card-shadow: none;
+    --terminal-bg: #1f1a14;
+    --terminal-text: #eae3d6;
+
+    --serif: 'Iowan Old Style', 'Charter', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+}
+
+/* ---------- Type: serif headings ---------- */
+
+:root[data-theme='paper'] :is(h1, h2, h3, .card > h3, .card > .card-row h3, .card > .flex > h3, .card-title, .navbar-brand, .auth-brand, .quick-prompt) {
+    font-family: var(--serif);
+    font-weight: 600;
+    letter-spacing: 0;
+}
+
+:root[data-theme='paper'] h1 {
+    font-size: 1.7rem;
+}
+
+:root[data-theme='paper'] :is(.card > h3, .card > .card-row h3, .card > .flex > h3, .card-title) {
+    font-size: 1.1rem;
+}
+
+:root[data-theme='paper'] .eyebrow {
+    color: var(--accent);
+    font-style: italic;
+    font-family: var(--serif);
+    font-size: 0.85rem;
+}
+
+/* Tile labels in spaced small capitals. */
+:root[data-theme='paper'] :is(.home-grid > * label, .quick-tile > label, .quick-overlay-label label) {
+    font-family: var(--serif);
+    font-size: 0.9rem;
+    font-variant: small-caps;
+    letter-spacing: 0.08em;
+    text-transform: lowercase;
+}
+
+/* ---------- Surfaces: ruled, not raised ---------- */
+
+:root[data-theme='paper'] .card {
+    border-color: var(--border);
+    border-top: 2px solid var(--text-h);
+}
+
+:root[data-theme='paper'] .modal {
+    background: rgba(31, 26, 20, 0.4);
+}
+
+:root[data-theme='paper'] .modal-content {
+    border-top: 3px solid var(--text-h);
+}
+
+:root[data-theme='paper'] :is(.home-grid > button, .home-grid > .home-tile) {
+    border-color: var(--border-strong);
+}
+
+:root[data-theme='paper'] .home-grid > button:hover:not(:disabled) {
+    border-color: var(--text-h);
+    background: var(--surface);
+}
+
+/* ---------- Buttons ---------- */
+
+:where(:root[data-theme='paper']) button {
+    background: transparent;
+    border-color: var(--border-strong);
+}
+
+:where(:root[data-theme='paper']) button:hover:not(:disabled) {
+    background: var(--surface-2);
+    border-color: var(--text-h);
+}
+
+:where(:root[data-theme='paper']) button.btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+:where(:root[data-theme='paper']) button.btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+}
+
+:where(:root[data-theme='paper']) button.btn-ghost {
+    border-color: transparent;
+}
+
+:where(:root[data-theme='paper']) button.btn-ghost:hover:not(:disabled) {
+    border-color: transparent;
+}
+
+:root[data-theme='paper'] :is(.status-badge, .discover-tag, .wake-tag) {
+    font-style: italic;
+}
+
+:root[data-theme='paper'] .meter {
+    height: 0.25rem;
+    background: var(--border);
+}
+
+/* ---------- Navbar: a masthead with a double rule ---------- */
+
+:root[data-theme='paper'] .navbar {
+    border-bottom: 3px double var(--text-h);
+    background: var(--bg);
+}
+
+:root[data-theme='paper'] .navbar-brand {
+    font-size: 1.1rem;
+    letter-spacing: 0.12em;
+}
+
+:root[data-theme='paper'] .navbar-brand svg {
+    color: var(--accent);
+}
+
+:root[data-theme='paper'] .nav-link {
+    border-radius: 0;
+    color: var(--text);
+    box-shadow: inset 0 -2px 0 transparent;
+}
+
+:root[data-theme='paper'] .nav-link:hover {
+    background: transparent;
+    color: var(--text-h);
+    box-shadow: inset 0 -2px 0 var(--border-strong);
+}
+
+:root[data-theme='paper'] .nav-link.active {
+    background: transparent;
+    color: var(--accent);
+    box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+:root[data-theme='paper'] .avatar {
+    background: var(--text-h);
+    color: var(--bg);
+    font-family: var(--serif);
+}
+
+/* ---------- QUICK: an ink block ---------- */
+
+:root[data-theme='paper'] :is(.home-grid > .quick-tile, .quick-overlay) {
+    border-color: var(--text-h);
+    background: var(--text-h);
+}
+
+:root[data-theme='paper'] .quick-fx {
+    background: none;
+}
+
+:root[data-theme='paper'] :is(.quick-tile > label, .quick-overlay-label label, .quick-prompt) {
+    color: var(--bg);
+}
+
+:root[data-theme='paper'] .quick-overlay .quick-close {
+    border: 1px solid var(--bg);
+    background: transparent;
+    color: var(--bg);
+}

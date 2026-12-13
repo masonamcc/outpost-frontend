@@ -2625,3 +2625,54 @@ button.active-tab {
     background: color-mix(in srgb, var(--surface) 85%, transparent);
     pointer-events: none;
 }
+
+/* ---------- Settings: theme picker ---------- */
+
+.theme-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.75rem;
+}
+
+.theme-option {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0.25rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    text-align: left;
+}
+
+.theme-option.is-active {
+    border-color: var(--accent);
+    background: var(--accent-bg);
+}
+
+.theme-option-name {
+    color: var(--text-h);
+}
+
+.theme-option.is-active .theme-option-name {
+    color: var(--accent);
+}
+
+/* Each theme's page, surface and accent colours, as three stripes. */
+.theme-swatch {
+    display: flex;
+    width: 100%;
+    height: 1.75rem;
+    margin-bottom: 0.35rem;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.theme-swatch > span {
+    flex: 2;
+}
+
+.theme-swatch > span:last-child {
+    flex: 1;
+}

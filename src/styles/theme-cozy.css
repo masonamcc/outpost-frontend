@@ -1,0 +1,207 @@
+/* ==========================================================================
+   Cozy theme: <html data-theme="cozy"> (scripts/theme.js).
+   Dark pastels, big round corners, pill buttons, roomy spacing: friendly
+   rather than serious. Built on theme-plain.css.
+   ========================================================================== */
+
+:root[data-theme='cozy'] {
+    --bg: #1e1e2e;
+    --surface: #262637;
+    --surface-2: #2e2e42;
+    --surface-hover: #38384f;
+    --border: #33334a;
+    --border-strong: #46465f;
+
+    --text: #bac2de;
+    --text-h: #eef0fb;
+    --muted: #8087a2;
+
+    --accent-rgb: 203, 166, 247;
+    --accent-hover: #dcc3fa;
+    --accent-bg: rgba(var(--accent-rgb), 0.14);
+    --accent-border: rgba(var(--accent-rgb), 0.45);
+    --accent-2: #89dceb;
+    --success: #a6e3a1;
+    --success-bg: rgba(166, 227, 161, 0.14);
+    --warning: #f9e2af;
+    --warning-bg: rgba(249, 226, 175, 0.14);
+    --danger: #f38ba8;
+    --danger-bg: rgba(243, 139, 168, 0.14);
+
+    --radius: 18px;
+    --radius-sm: 12px;
+    --shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.5);
+    --card-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.45);
+
+    --sans: 'Nunito', 'Quicksand', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+}
+
+:root[data-theme='cozy'] h1 {
+    font-weight: 800;
+}
+
+/* ---------- Surfaces: borderless and roomy ---------- */
+
+:root[data-theme='cozy'] .card {
+    border-color: transparent;
+    padding: 1.4rem;
+}
+
+:root[data-theme='cozy'] :is(.home-grid > button, .home-grid > .home-tile) {
+    padding: 1rem;
+    border-color: transparent;
+    border-radius: var(--radius);
+}
+
+:root[data-theme='cozy'] .home-grid > button:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--surface-hover);
+}
+
+:root[data-theme='cozy'] .home-grid > * label {
+    letter-spacing: 0.06em;
+    font-weight: 700;
+}
+
+:root[data-theme='cozy'] .home-grid > .discover-tile .tile-icon {
+    color: var(--accent-2);
+}
+
+:root[data-theme='cozy'] .modal {
+    background: rgba(17, 17, 27, 0.6);
+    backdrop-filter: blur(6px);
+}
+
+:root[data-theme='cozy'] .modal-content {
+    border-color: transparent;
+}
+
+:root[data-theme='cozy'] .terminal-panel {
+    overflow: hidden;
+}
+
+/* ---------- Pills everywhere ---------- */
+
+:where(:root[data-theme='cozy']) button,
+:root[data-theme='cozy'] :is(.status-badge, .discover-tag, .wake-tag, .meter, .navbar-version, .nav-link) {
+    border-radius: 999px;
+}
+
+:where(:root[data-theme='cozy']) button {
+    border-color: transparent;
+    background: var(--surface-2);
+    font-weight: 600;
+}
+
+:where(:root[data-theme='cozy']) button:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--surface-hover);
+}
+
+:where(:root[data-theme='cozy']) button.btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+}
+
+:where(:root[data-theme='cozy']) button.btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+}
+
+:where(:root[data-theme='cozy']) button.btn-ghost {
+    background: transparent;
+}
+
+:where(:root[data-theme='cozy']) button.btn-ghost:hover:not(:disabled) {
+    background: var(--surface-2);
+}
+
+:where(:root[data-theme='cozy']) button.warning {
+    background: var(--danger);
+    color: var(--bg);
+}
+
+:where(:root[data-theme='cozy']) button.warning:hover:not(:disabled) {
+    background: #f5a3ba;
+    color: var(--bg);
+}
+
+:where(:root[data-theme='cozy']) :is(input, select) {
+    border-color: transparent;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+}
+
+:where(:root[data-theme='cozy']) :is(input:focus, select:focus) {
+    border-color: var(--accent);
+}
+
+:root[data-theme='cozy'] .meter {
+    height: 0.5rem;
+}
+
+:root[data-theme='cozy'] .meter-fill {
+    background: linear-gradient(90deg, var(--accent-2), var(--accent));
+}
+
+:root[data-theme='cozy'] :is(.status-badge.online, .status-badge.offline) {
+    border-color: transparent;
+}
+
+/* ---------- Navbar ---------- */
+
+:root[data-theme='cozy'] .navbar {
+    border-bottom: 0;
+    background: var(--bg);
+}
+
+:root[data-theme='cozy'] .navbar-brand {
+    font-weight: 800;
+}
+
+:root[data-theme='cozy'] .nav-link {
+    color: var(--text);
+    box-shadow: none;
+}
+
+:root[data-theme='cozy'] .nav-link:hover {
+    background: var(--surface);
+    color: var(--text-h);
+    box-shadow: none;
+}
+
+:root[data-theme='cozy'] .nav-link.active {
+    background: var(--accent);
+    color: var(--bg);
+    box-shadow: none;
+}
+
+:root[data-theme='cozy'] .avatar {
+    background: var(--accent-2);
+    color: var(--bg);
+}
+
+/* ---------- QUICK: a soft pastel blend ---------- */
+
+:root[data-theme='cozy'] :is(.home-grid > .quick-tile, .quick-overlay) {
+    border-color: transparent;
+    background: linear-gradient(135deg, #cba6f7, #f5c2e7 55%, #89dceb);
+}
+
+:root[data-theme='cozy'] .quick-overlay {
+    border-radius: var(--radius);
+}
+
+:root[data-theme='cozy'] .quick-fx {
+    background: none;
+}
+
+:root[data-theme='cozy'] :is(.quick-tile > label, .quick-overlay-label label, .quick-prompt) {
+    color: var(--bg);
+}
+
+:root[data-theme='cozy'] .quick-overlay .quick-close {
+    border: 0;
+    border-radius: 50%;
+    background: rgba(30, 30, 46, 0.85);
+    color: var(--text-h);
+}
