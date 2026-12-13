@@ -7,6 +7,9 @@ import {can, hasAllServers} from "../scripts/access.js";
 import {save} from "../scripts/database-scripts.js";
 import {processDiscoverResult} from "../scripts/processors/discoverProcessor.js";
 import HelpScreen from "./help-screen.jsx";
+import {docs} from "../docs/index.js";
+import {useNavigate} from "react-router";
+import {listScripts} from "../scripts/saved-scripts.js";
 
 // The scope behind the QUICK tile (and its fullscreen view): a plotting grid
 // with an accent-coloured sweep, all in CSS (see .quick-fx in global-styles.css).
@@ -118,6 +121,71 @@ function QuickTile({className, children}) {
     )
 }
 
+// Line icons for the tiles (24×24, stroked). Each is drawn twice: small in
+// the corner, and large and faint behind the tile as its background.
+const TILE_ICONS = {
+    discover: <>
+        <circle cx={'12'} cy={'12'} r={'2'}/>
+        <path d={'M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14'}/>
+    </>,
+    help: <>
+        <circle cx={'12'} cy={'12'} r={'10'}/>
+        <path d={'M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3'}/>
+        <path d={'M12 17h.01'}/>
+    </>,
+    servers: <>
+        <rect x={'3'} y={'4'} width={'18'} height={'7'} rx={'1.5'}/>
+        <rect x={'3'} y={'13'} width={'18'} height={'7'} rx={'1.5'}/>
+        <path d={'M7 7.5h.01M7 16.5h.01'}/>
+    </>,
+    wake: <>
+        <path d={'M12 3v8'}/>
+        <path d={'M6.34 7.34a8 8 0 1 0 11.32 0'}/>
+    </>,
+    scripts: <>
+        <path d={'M4 17l6-5-6-5'}/>
+        <path d={'M12 19h8'}/>
+    </>,
+}
+
+function TileIcon({name, className}) {
+    return (
+        <svg className={className} viewBox={'0 0 24 24'} fill={'none'} stroke={'currentColor'} strokeWidth={'2'}
+             strokeLinecap={'round'} strokeLinejoin={'round'} aria-hidden={'true'}>
+            {TILE_ICONS[name]}
+        </svg>
+    )
+}
+
+// A Home tile: icon and a live number at the top, the name and a one-line
+// hint at the bottom, and the icon again, large and faint, as its background.
+function InfoTile({icon, label, readout, hint, busy, onClick}) {
+    return (
+        <button onClick={onClick} className={`discover-tile info-tile${busy ? ' is-busy' : ''}`}>
+            <TileIcon name={icon} className={'tile-watermark'}/>
+            <span className={'tile-top'}>
+                <TileIcon name={icon} className={'tile-icon'}/>
+                {readout !== undefined && readout !== null &&
+                    <span className={'tile-readout'}>{readout}</span>}
+            </span>
+            <span className={'tile-bottom'}>
+                <label>{label}</label>
+                {hint && <span className={'tile-hint'}>{hint}</span>}
+            </span>
+        </button>
+    )
+}
+
+// "just now", "4m ago", "2h ago"
+function timeAgo(time, now) {
+    const minutes = Math.floor((now - time) / 60000)
+    if (minutes < 1) return 'just now'
+    if (minutes < 60) return `${minutes}m ago`
+    return `${Math.floor(minutes / 60)}h ago`
+}
+
+const plural = (n, word) => `${word}${n === 1 ? '' : 's'}`
+
 const newComponentId = () => Date.now()
 
 // Results of a network scan, with an Add button that saves a device to Servers.
@@ -214,6 +282,35 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
     const [scan, setScan] = useState(null)
     const [scanning, setScanning] = useState(false)
 
+    const navigate = useNavigate()
+    const canSeeScripts = can(user, 'scripts', 'scriptsEdit')
+    const [scriptCount, setScriptCount] = useState(null) // null = not loaded
+
+    useEffect(() => {
+        if (!canSeeScripts) return
+        listScripts()
+            .then(list => setScriptCount(list.length))
+            .catch(err => console.error('listScripts error', err))
+    }, [canSeeScripts]);
+
+    // Keeps "last scan 4m ago" current.
+    const [now, setNow] = useState(() => Date.now())
+    useEffect(() => {
+        const timer = setInterval(() => setNow(Date.now()), 30000)
+        return () => clearInterval(timer)
+    }, []);
+
+    const saved = (components || []).filter(c => c.ipAddress)
+    const wakeable = saved.filter(c => c.macAddress)
+
+    const discoverHint = scanning
+        ? 'Scanning…'
+        : scan?.error
+            ? 'Last scan failed'
+            : scan?.scannedAt
+                ? `Last scan ${timeAgo(scan.scannedAt, now)}`
+                : 'Scan your network'
+
     // Screen names, e.g. ['home', 'discover']. The last one is the current screen.
     const [breadcrumb, setBreadcrumb] = useState(['home'])
 
@@ -231,7 +328,7 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
             const output = await handleTerminalOutput(response)
             const result = processDiscoverResult(output)
             if (!result.error && !result.subnet) result.error = 'Scan failed. See the terminal for details.'
-            setScan(result)
+            setScan({...result, scannedAt: Date.now()})
         } catch (err) {
             console.error(err)
             setScan(prev => ({...prev, devices: prev?.devices || [], error: 'Scan failed. Is the Outpost backend running?'}))
@@ -281,47 +378,30 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
                 {screen === 'home' &&
                     <div className={'grid fullwidth has-6-col gap-half home-grid fade-in'}>
                         {can(user, 'discover') &&
-                        <button onClick={beginDiscover} className={'discover-tile'}>
-                            <svg className={'tile-icon'} width={'22'} height={'22'} viewBox={'0 0 24 24'} fill={'none'}
-                                 stroke={'currentColor'} strokeWidth={'2'} strokeLinecap={'round'} aria-hidden={'true'}>
-                                <circle cx={'12'} cy={'12'} r={'2'}/>
-                                <path d={'M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14'}/>
-                            </svg>
-                            <label>
-                                DISCOVER
-                            </label>
-                        </button>}
+                            <InfoTile icon={'discover'} label={'Discover'} onClick={beginDiscover}
+                                      busy={scanning}
+                                      readout={scanning ? '…' : scan?.devices && !scan.error ? scan.devices.length : null}
+                                      hint={discoverHint}/>}
                         <QuickTile className={'home-tile'}>
                             <label>
                                 QUICK
                             </label>
                         </QuickTile>
-                        <button onClick={beginHelp} className={'discover-tile'}>
-                            <svg className={'tile-icon'} width={'22'} height={'22'} viewBox={'0 0 24 24'} fill={'none'}
-                                 stroke={'currentColor'} strokeWidth={'2'} strokeLinecap={'round'} strokeLinejoin={'round'} aria-hidden={'true'}>
-                                <circle cx={'12'} cy={'12'} r={'10'}/>
-                                <path d={'M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3'}/>
-                                <path d={'M12 17h.01'}/>
-                            </svg>
-                            <label>
-                                Help
-                            </label>
-                        </button>
-                        <button>
-                            <label>
-                                test
-                            </label>
-                        </button>
-                        <button>
-                            <label>
-                                test
-                            </label>
-                        </button>
-                        <button>
-                            <label>
-                                test
-                            </label>
-                        </button>
+                        {can(user, 'servers', 'ssh') &&
+                            <InfoTile icon={'servers'} label={'Servers'} onClick={() => navigate('/servers?view=servers')}
+                                      readout={saved.length}
+                                      hint={saved.length ? `${plural(saved.length, 'saved device')}` : 'None saved yet'}/>}
+                        {can(user, 'wake', 'wol') &&
+                            <InfoTile icon={'wake'} label={'Wake'} onClick={() => navigate('/servers?view=wake')}
+                                      readout={wakeable.length}
+                                      hint={wakeable.length ? `${plural(wakeable.length, 'device')} with a MAC` : 'No MAC addresses yet'}/>}
+                        {canSeeScripts &&
+                            <InfoTile icon={'scripts'} label={'Scripts'} onClick={() => navigate('/scripts')}
+                                      readout={scriptCount}
+                                      hint={scriptCount === null ? 'Saved scripts' : scriptCount ? `${plural(scriptCount, 'saved script')}` : 'Write your first'}/>}
+                        <InfoTile icon={'help'} label={'Help'} onClick={beginHelp}
+                                  readout={docs.length}
+                                  hint={'Setup guides'}/>
                     </div>
                 }
 

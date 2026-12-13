@@ -83,7 +83,7 @@
     text-shadow: none;
 }
 
-:root[data-theme='phosphor'] .home-grid > button:hover:not(:disabled) :is(label, .tile-icon) {
+:root[data-theme='phosphor'] .home-grid > button:hover:not(:disabled) :is(label, .tile-icon, .tile-readout, .tile-hint, .tile-watermark) {
     color: var(--bg);
 }
 
