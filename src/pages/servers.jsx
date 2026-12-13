@@ -1,6 +1,6 @@
 import '../styles/spacing-styles.css'
 import '../styles/indicator-styles.css'
-import {addAServer, executeOnTerminal, pingServer} from "../scripts/server-scripts.js";
+import {pingServer} from "../scripts/server-scripts.js";
 import {useState} from "react";
 import {useSearchParams} from "react-router";
 import Files from "./files.jsx";
@@ -33,37 +33,53 @@ function PingStatus({waiting, pingStatus}) {
 const newComponentId = () => Date.now()
 
 const SCREEN_TITLES = {
-    overview: 'Saved servers',
+    overview: 'My Servers',
     addServer: 'Add a server',
     edit: 'Edit server',
 }
 
-// The Saved servers view: the list, adding, editing, SSH and ping.
-function SavedServers({user, components, setComponents, handleTerminalOutput}) {
+const CATEGORIES = ['Server', 'NAS', 'Router', 'Switch', 'Desktop', 'Laptop', 'Other']
 
-    // "Manage servers" covers add/remove/ping; "SSH to servers" the SSH button.
+// The category options, plus the saved one if it isn't a standard category.
+function CategoryOptions({current}) {
+    const extra = current && !CATEGORIES.includes(current) ? [current] : []
+    return <>
+        <option value={''}>No category</option>
+        {[...CATEGORIES, ...extra].map(c => <option key={c}>{c}</option>)}
+    </>
+}
+
+// The SSH username last used for a server, remembered in this browser.
+const SSH_USER_KEY = (ip) => `outpost-ssh-user:${ip}`
+
+// The Saved servers view: the list, adding, and editing a server (rename,
+// category, ping, remove, and opening a live SSH session in the terminal).
+function SavedServers({user, components, setComponents, handleTerminalOutput, openShell}) {
+
+    // "Manage servers" covers editing, removing and ping; "SSH to servers" sessions.
     const canManage = can(user, 'servers')
     const canAdd = canManage && hasAllServers(user)
     const canSsh = can(user, 'ssh')
 
     const [screen, setScreen] = useState('overview')
     const [errorMessage, setErrorMessage] = useState('')
+    const [notice, setNotice] = useState('')
     const [waiting, setWaiting] = useState(false)
     const [pingStatus, setPingStatus] = useState(null)
-    const [componentToEdit, setComponentToEdit] = useState(null)
 
-    // Modal
-    const [openModal, setOpenModal] = useState(null)
-    const [modalScreen, setModalScreen] = useState('')
-    const [focusedComponent, setFocusedComponent] = useState(null)
+    // The server being edited, looked up each render so it's always the saved
+    // copy: by id, or by address for servers saved before they had ids.
+    const [editKey, setEditKey] = useState(null) // {id, ip}
+    const isEditing = (c) => !!editKey && (editKey.id != null ? c.id === editKey.id : c.ipAddress === editKey.ip)
+    const editing = (components || []).find(isEditing) || null
+    const [editName, setEditName] = useState('')
+    const [editCategory, setEditCategory] = useState('')
+    const [savingEdit, setSavingEdit] = useState(false)
 
-    const modalControl = function(boolean, screenValue, component) {
-        setOpenModal(boolean)
-        setModalScreen(screenValue)
-        setFocusedComponent(component)
-    }
+    // Modal: 'ssh' | 'remove' | null
+    const [modal, setModal] = useState(null)
 
-    // SSH
+    // SSH login
     const [sshUser, setSshUser] = useState('')
     const [sshPassword, setSshPassword] = useState('')
 
@@ -72,15 +88,30 @@ function SavedServers({user, components, setComponents, handleTerminalOutput}) {
     const [componentIp, setComponentIp] = useState('')
     const [componentCategory, setComponentCategory] = useState('')
 
+    const setScreenName = function(screenName) {
+        setScreen(screenName)
+        setPingStatus(null)
+        setErrorMessage('')
+        setNotice('')
+    }
+
+    const saveComponents = async function(next, failMessage) {
+        try {
+            await save('components', next)
+        } catch (err) {
+            console.error(err)
+            setErrorMessage(failMessage)
+            return false
+        }
+        setComponents(next)
+        return true
+    }
+
     const saveComponent = async function() {
-
-        console.log("Saving server")
-
         if (!componentName.trim() || !componentIp.trim()) {
             setErrorMessage('Fill in all info')
             return
         }
-
         setErrorMessage('')
 
         const newComponent = {
@@ -89,45 +120,50 @@ function SavedServers({user, components, setComponents, handleTerminalOutput}) {
             ipAddress: componentIp.trim(),
             category: componentCategory,
         }
+        if (!await saveComponents([...(components || []), newComponent], 'Could not save the server')) return
 
-        const next = [...(components || []), newComponent];
-
-        try {
-            await save('components', next);
-        } catch (err) {
-            setErrorMessage('Could not save component');
-            console.error(err);
-            return;
-        }
-
-        setComponents(next);
         setComponentName('')
         setComponentIp('')
         setComponentCategory('')
-        setPingStatus(null)
         setScreenName('overview')
     }
 
-    const editComponentFunc = function (component) {
-        setScreenName('edit');
-        setComponentToEdit(component)
+    const openEditor = function (component) {
+        setEditKey({id: component.id, ip: component.ipAddress})
+        setEditName(component.name || '')
+        setEditCategory(component.category || '')
+        setScreenName('edit')
     }
 
-    const deleteComponent = async function() {
-        const updatedComponents = components.filter(comp =>
-            focusedComponent?.id !== undefined ? comp.id !== focusedComponent.id : comp !== focusedComponent)
+    const editChanged = !!editing &&
+        (editName.trim() !== (editing.name || '') || editCategory !== (editing.category || ''))
 
-        try {
-            await save("components", updatedComponents)
-        } catch (err) {
-            setErrorMessage('Could not remove component');
-            console.error(err);
-            return;
+    const saveEdit = async function () {
+        if (!editName.trim()) {
+            setErrorMessage('The name can\'t be empty')
+            return
         }
+        setErrorMessage('')
+        setNotice('')
+        setSavingEdit(true)
+        const next = components.map(c => isEditing(c)
+            ? {...c, name: editName.trim(), category: editCategory}
+            : c)
+        if (await saveComponents(next, 'Could not save your changes')) {
+            setEditName(editName.trim())
+            setNotice('Saved')
+        }
+        setSavingEdit(false)
+    }
 
-        setComponents(updatedComponents)
-        modalControl(false)
-        setComponentToEdit(null)
+    const removeServer = async function() {
+        const next = components.filter(c => !isEditing(c))
+        if (!await saveComponents(next, 'Could not remove the server')) {
+            setModal(null)
+            return
+        }
+        setModal(null)
+        setEditKey(null)
         setScreenName('overview')
     }
 
@@ -136,7 +172,6 @@ function SavedServers({user, components, setComponents, handleTerminalOutput}) {
             setErrorMessage('Enter an IP address to ping')
             return
         }
-        console.log('callingPingServer', ip)
         setErrorMessage('')
         setWaiting(true)
         setPingStatus(null)
@@ -153,37 +188,27 @@ function SavedServers({user, components, setComponents, handleTerminalOutput}) {
         }
     }
 
-    const callAddComponent = async function(componentName, ipAddress) {
-        console.log('Calling function')
-        const response = await addAServer(componentName, ipAddress)
-        if (response) {
-            console.log(response)
-        }
-    }
-
-    const setScreenName = function(screenName) {
-        setScreen(screenName)
-        setPingStatus(null)
-        setErrorMessage('')
-    }
-
-    const ssh = async function () {
-        console.log('SSH started')
-        const sshCreds = {
-            user: sshUser,
-            password: sshPassword,
-            ipAddress: focusedComponent?.ipAddress
-        }
-        modalControl(false)
+    const openSshLogin = function () {
+        setSshUser(localStorage.getItem(SSH_USER_KEY(editing.ipAddress)) || sshUser)
         setSshPassword('')
-        const response = await executeOnTerminal('ssh', sshCreds)
-        await handleTerminalOutput(response)
+        setModal('ssh')
+    }
+
+    // Opens a live session in the terminal drawer; the password goes to the
+    // session once and isn't kept here.
+    const startSsh = function (e) {
+        e.preventDefault()
+        if (!sshUser.trim()) return
+        localStorage.setItem(SSH_USER_KEY(editing.ipAddress), sshUser.trim())
+        openShell(editing.name, {user: sshUser.trim(), password: sshPassword, ipAddress: editing.ipAddress})
+        setSshPassword('')
+        setModal(null)
     }
 
     return (
         <div className={'flex-column gap-1 fade-in'}>
             <div className={'flex space-between gap-half'} style={{alignItems: 'center'}}>
-                <h3>{screen === 'edit' && componentToEdit ? componentToEdit.name : SCREEN_TITLES[screen]}</h3>
+                <h3>{SCREEN_TITLES[screen]}</h3>
                 <div className={'flex gap-half'}>
                     <button
                         className={screen === 'overview' ? 'active-tab' : ''}
@@ -200,7 +225,7 @@ function SavedServers({user, components, setComponents, handleTerminalOutput}) {
 
                 {screen === 'overview' &&
                     (components?.length ?
-                        <div className={'grid has-2-col gap-half fade-in'}>
+                        <div className={'grid has-4-col gap-half fade-in'}>
                             {components.map((component, index) => (
                                 <div className={'list-item flex space-between'} key={component.id ?? index}>
                                     <div>
@@ -210,7 +235,7 @@ function SavedServers({user, components, setComponents, handleTerminalOutput}) {
                                         </p>
                                     </div>
                                     <button className={'button-small'}
-                                            onClick={() => editComponentFunc(component)}
+                                            onClick={() => openEditor(component)}
                                     >
                                         Edit
                                     </button>
@@ -248,10 +273,7 @@ function SavedServers({user, components, setComponents, handleTerminalOutput}) {
                                     value={componentCategory}
                                     onChange={(e) => setComponentCategory(e.target.value)}
                                 >
-                                    <option value={''}>Select a Category</option>
-                                    <option>Server</option>
-                                    <option>NAS</option>
-                                    <option>Router</option>
+                                    <CategoryOptions current={componentCategory}/>
                                 </select>
                             </label>
                             <div className={'list-item span-2-col'}>
@@ -275,97 +297,161 @@ function SavedServers({user, components, setComponents, handleTerminalOutput}) {
                     </div>
                 }
 
-                {screen === 'edit' && componentToEdit &&
-                    <div className={'grid has-3-col gap-1 fade-in form-grid'}>
-                        <div className={'span-2-col flex-column gap-1'}>
-                            <label>
-                                Name
-                                <input value={componentToEdit.name} readOnly/>
-                            </label>
-                            <label>
-                                IP Address
-                                <input value={componentToEdit.ipAddress} readOnly/>
-                            </label>
-                            <div className={'list-item'}>
-                                <PingStatus waiting={waiting} pingStatus={pingStatus}/>
+                {screen === 'edit' && !editing &&
+                    <p className={'stat-detail'}>This server isn't in the saved list any more.</p>}
+
+                {screen === 'edit' && editing &&
+                    <div className={'server-edit fade-in'}>
+                        {/* Who it is, and whether it answered the last ping. */}
+                        <div className={'server-edit-head'}>
+                            <div className={'server-edit-id'}>
+                                <p className={'list-item-title'}>{editing.name}</p>
+                                <p className={'stat-detail mono'}>
+                                    {editing.ipAddress}
+                                    {editing.macAddress && <> · {editing.macAddress}</>}
+                                </p>
                             </div>
-                            {errorMessage && <p className={'auth-error'}>{errorMessage}</p>}
+                            {editing.category && <span className={'discover-tag'}>{editing.category}</span>}
+                            <PingStatus waiting={waiting} pingStatus={pingStatus}/>
                         </div>
-                        <div className={'flex-column gap-half'}>
-                            {canSsh && <button
-                                onClick={() => modalControl(true, 'ssh', componentToEdit)}
-                            >
-                                SSH
-                            </button>}
-                            {canManage && <button
-                                onClick={() => callPingServer(componentToEdit.ipAddress)}
-                                disabled={waiting}
-                            >
-                                Ping
-                            </button>}
-                            {canManage && <button
-                                className={'warning'}
-                                onClick={() => modalControl(true, 'remove', componentToEdit)}
-                            >
-                                Remove
-                            </button>}
+
+                        <div className={'server-edit-body'}>
+                            <form className={'server-edit-details form-grid'}
+                                  onSubmit={(e) => { e.preventDefault(); if (editChanged) saveEdit() }}>
+                                <p className={'server-edit-section'}>Details</p>
+                                <label>
+                                    Name
+                                    <input value={editName} readOnly={!canManage}
+                                           onChange={(e) => { setEditName(e.target.value); setNotice('') }}/>
+                                </label>
+                                <label>
+                                    Category
+                                    <select className={'fullwidth'} value={editCategory} disabled={!canManage}
+                                            onChange={(e) => { setEditCategory(e.target.value); setNotice('') }}>
+                                        <CategoryOptions current={editing.category}/>
+                                    </select>
+                                </label>
+                                <label>
+                                    IP address
+                                    <input className={'mono'} value={editing.ipAddress} readOnly
+                                           title={'To change the address, remove the server and add it again.'}/>
+                                </label>
+
+                                {errorMessage && <p className={'auth-error'}>{errorMessage}</p>}
+
+                                {canManage &&
+                                    <div className={'flex gap-half server-edit-save'}>
+                                        {notice && !editChanged && <span className={'server-edit-notice'}>{notice}</span>}
+                                        <button type={'button'} disabled={!editChanged || savingEdit}
+                                                onClick={() => openEditor(editing)}>Revert</button>
+                                        <button type={'submit'} className={'btn-primary'}
+                                                disabled={!editChanged || savingEdit}>
+                                            {savingEdit ? 'Saving…' : 'Save changes'}
+                                        </button>
+                                    </div>}
+                            </form>
+
+                            <div className={'server-edit-actions'}>
+                                <p className={'server-edit-section'}>Actions</p>
+                                {canSsh &&
+                                    <button className={'server-action'} onClick={openSshLogin}>
+                                        <span className={'server-action-icon mono'} aria-hidden={'true'}>{'>_'}</span>
+                                        <span>
+                                            <strong>SSH</strong>
+                                            <span className={'stat-detail'}>Open a shell in the terminal</span>
+                                        </span>
+                                    </button>}
+                                {canManage &&
+                                    <button className={'server-action'} disabled={waiting}
+                                            onClick={() => callPingServer(editing.ipAddress)}>
+                                        <span className={'server-action-icon'} aria-hidden={'true'}>
+                                            <svg width={'16'} height={'16'} viewBox={'0 0 24 24'} fill={'none'} stroke={'currentColor'}
+                                                 strokeWidth={'2'} strokeLinecap={'round'} strokeLinejoin={'round'}>
+                                                <path d={'M3 12h4l3-8 4 16 3-8h4'}/>
+                                            </svg>
+                                        </span>
+                                        <span>
+                                            <strong>{waiting ? 'Pinging…' : 'Ping'}</strong>
+                                            <span className={'stat-detail'}>Check that it answers</span>
+                                        </span>
+                                    </button>}
+                                {canManage &&
+                                    <button className={'server-action is-danger'} onClick={() => setModal('remove')}>
+                                        <span className={'server-action-icon'} aria-hidden={'true'}>
+                                            <svg width={'16'} height={'16'} viewBox={'0 0 24 24'} fill={'none'} stroke={'currentColor'}
+                                                 strokeWidth={'2'} strokeLinecap={'round'} strokeLinejoin={'round'}>
+                                                <path d={'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'}/>
+                                            </svg>
+                                        </span>
+                                        <span>
+                                            <strong>Remove</strong>
+                                            <span className={'stat-detail'}>Take it off the saved list</span>
+                                        </span>
+                                    </button>}
+                                {!canSsh && !canManage &&
+                                    <p className={'stat-detail'}>Your account can't change or connect to this server.</p>}
+                            </div>
                         </div>
                     </div>
                 }
             </div>
 
-            {openModal && modalScreen === 'ssh' &&
-                <div className="modal" onClick={() => modalControl(false)}>
-                    <div className="modal-content flex-column gap-1" onClick={(e) => e.stopPropagation()}>
+            {modal === 'ssh' && editing &&
+                <div className="modal" onClick={() => setModal(null)}>
+                    <form className="modal-content flex-column gap-1" onClick={(e) => e.stopPropagation()}
+                          onSubmit={startSsh}>
                         <div className={'flex space-between'} style={{alignItems: 'center'}}>
-                            <h3>SSH to {focusedComponent?.name}</h3>
-                            <button className={'btn-ghost button-small'}
-                                onClick={() => modalControl(false)}
+                            <h3>SSH to {editing.name}</h3>
+                            <button type={'button'} className={'btn-ghost button-small'}
+                                onClick={() => setModal(null)}
                             >✕</button>
                         </div>
+                        <p className={'stat-detail'}>
+                            Opens a live session to <span className={'mono'}>{editing.ipAddress}</span> in the terminal.
+                            The password is used to log in and isn't saved.
+                        </p>
                         <div className={'flex gap-half'}>
                             <input
                                 value={sshUser}
                                 placeholder={'User'}
+                                autoFocus={!sshUser}
+                                autoComplete={'username'}
                                 onChange={(e) => setSshUser(e.target.value)}
                             />
                             <input
                                 value={sshPassword}
                                 placeholder={'Password'}
+                                autoFocus={!!sshUser}
+                                autoComplete={'current-password'}
                                 onChange={(e) => setSshPassword(e.target.value)}
                                 type={'password'}
                             />
                         </div>
                         <div className={'flex'} style={{justifyContent: 'flex-end'}}>
-                            <button
-                                className={'btn-primary'}
-                                onClick={ssh}
-                                disabled={!sshUser}
-                            >Connect</button>
+                            <button type={'submit'} className={'btn-primary'} disabled={!sshUser.trim()}>
+                                Open session
+                            </button>
                         </div>
-                    </div>
+                    </form>
                 </div>
             }
 
-            {openModal && modalScreen === 'remove' &&
-                <div className="modal" onClick={() => modalControl(false)}>
+            {modal === 'remove' && editing &&
+                <div className="modal" onClick={() => setModal(null)}>
                     <div className="modal-content flex-column gap-1" onClick={(e) => e.stopPropagation()}>
                         <div className={'flex space-between'} style={{alignItems: 'center'}}>
-                            <h3>Remove {focusedComponent?.name}?</h3>
+                            <h3>Remove {editing.name}?</h3>
                             <button className={'btn-ghost button-small'}
-                                onClick={() => modalControl(false)}
+                                onClick={() => setModal(null)}
                             >✕</button>
                         </div>
                         <p>
-                            This will remove this component from saved components.
-                            Are you sure?
+                            It comes off the saved list, for everyone. Nothing on the server itself changes,
+                            and you can add it again later.
                         </p>
                         <div className={'flex gap-half'} style={{justifyContent: 'flex-end'}}>
-                            <button onClick={() => modalControl(false)}>Cancel</button>
-                            <button
-                                className={'warning'}
-                                onClick={deleteComponent}
-                            >Confirm</button>
+                            <button onClick={() => setModal(null)}>Cancel</button>
+                            <button className={'warning'} onClick={removeServer}>Remove</button>
                         </div>
                     </div>
                 </div>
@@ -403,7 +489,7 @@ const allowed = (user, view) => view.admin ? !!user?.isAdmin : can(user, ...view
 
 // Everything server-related: a grid of tiles, each opening a view (like Home's
 // Discover). The open view is in the URL (?view=), so back and forward work.
-function Servers({user, hostIp, components, setComponents, handleTerminalOutput, refreshUser}) {
+function Servers({user, hostIp, components, setComponents, handleTerminalOutput, refreshUser, openShell}) {
     const [params, setParams] = useSearchParams()
     const view = VIEWS.find(v => v.key === params.get('view') && allowed(user, v)) || null
 
@@ -413,7 +499,7 @@ function Servers({user, hostIp, components, setComponents, handleTerminalOutput,
     return (
         <div className={'page'}>
             {/* File explorer brings its own cards, so it isn't wrapped in one. */}
-            <section className={`flex-column gap-1${view?.key === 'files' ? '' : ' card'}`}>
+            <section className={`flex-column gap-1${view?.key === 'files' ? '' : ''}`}>
                 <div className={'breadcrumb-bar'}>
                     <button className={'button-small'} onClick={back} disabled={!view}>Back</button>
                     <p className={'breadcrumb'}>
@@ -434,7 +520,7 @@ function Servers({user, hostIp, components, setComponents, handleTerminalOutput,
 
                 {view?.key === 'servers' &&
                     <SavedServers user={user} components={components} setComponents={setComponents}
-                                  handleTerminalOutput={handleTerminalOutput}/>}
+                                  handleTerminalOutput={handleTerminalOutput} openShell={openShell}/>}
                 {view?.key === 'files' && <Files user={user} components={components}/>}
                 {view?.key === 'wake' &&
                     <WakeScreen user={user} components={components} setComponents={setComponents}

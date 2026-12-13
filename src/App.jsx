@@ -1,4 +1,4 @@
-import {useState, useEffect, useRef} from 'react'
+import {useState, useEffect, useRef, lazy, Suspense} from 'react'
 import './styles/navbar-styles.css'
 import './styles/global-styles.css'
 import './styles/theme-plain.css'
@@ -19,6 +19,8 @@ import Login from "./pages/login.jsx";
 import {getCurrentUser, signOut, SIGNED_OUT_EVENT} from "./scripts/api.js";
 import {load} from "./scripts/database-scripts.js";
 import {can, canSeeServers} from "./scripts/access.js";
+// xterm.js is only downloaded once an SSH session is opened.
+const SshSession = lazy(() => import("./constants/ssh-session.jsx"))
 
 function App() {
 
@@ -136,6 +138,32 @@ function Dashboard({user, refreshUser}) {
     if (open) setTerminalUnread(false)
   }
 
+  // Live SSH sessions, each a tab in the terminal drawer beside "Output".
+  // {id, name, login, status, session}; `session` keeps the same identity
+  // while status changes, so the connection isn't restarted.
+  // activeTab: 'output' or a session id.
+  const [shells, setShells] = useState([])
+  const [activeTab, setActiveTab] = useState('output')
+  const nextShellId = useRef(0)
+
+  // Opens an SSH session to login {user, password, ipAddress} in a new tab.
+  function openShell(name, login) {
+    const id = `ssh-${nextShellId.current++}`
+    setShells(prev => [...prev, {id, name, login, status: 'connecting', session: {id, name, login}}])
+    setActiveTab(id)
+    toggleTerminal(true)
+  }
+
+  function closeShell(id) {
+    const index = shells.findIndex(s => s.id === id)
+    const next = shells.filter(s => s.id !== id)
+    setShells(next)
+    if (activeTab === id) setActiveTab(next[Math.max(0, index - 1)]?.id || 'output')
+  }
+
+  const setShellStatus = (id, status) =>
+    setShells(prev => prev.map(s => s.id === id && s.status !== status ? {...s, status} : s))
+
   const canSeeStats = can(user, 'dashboard')
 
   function loadAll() {
@@ -211,7 +239,8 @@ function Dashboard({user, refreshUser}) {
       if (e.key === '`' && e.ctrlKey) {
         e.preventDefault()
         toggleTerminal()
-      } else if (e.key === 'Escape' && terminalOpen && !document.querySelector('.modal')) {
+      } else if (e.key === 'Escape' && terminalOpen && !document.querySelector('.modal')
+          && !e.target.closest?.('.ssh-session')) { // Esc belongs to the SSH session (vim, less…)
         toggleTerminal(false)
       }
     }
@@ -219,7 +248,7 @@ function Dashboard({user, refreshUser}) {
     return () => window.removeEventListener('keydown', onKey)
   }) // re-attached each render, so it sees the current state
 
-  const shared = {user, components, setComponents, handleTerminalOutput, appendTerminal}
+  const shared = {user, components, setComponents, handleTerminalOutput, appendTerminal, openShell}
 
   return (
     <div className={'app-shell'}>
@@ -244,7 +273,7 @@ function Dashboard({user, refreshUser}) {
       </main>
 
       {/*Terminal: a drawer over the page, with its tab on the screen edge*/}
-      <div className={`terminal-drawer${terminalOpen ? ' is-open' : ''}`}>
+      <div className={`terminal-drawer${terminalOpen ? ' is-open' : ''}${activeTab !== 'output' ? ' is-wide' : ''}`}>
         <button type={'button'} className={'terminal-tab'} onClick={() => toggleTerminal()}
                 aria-expanded={terminalOpen} aria-controls={'terminal-panel'}
                 title={`${terminalOpen ? 'Hide' : 'Show'} the terminal (Ctrl+\`)`}>
@@ -254,17 +283,43 @@ function Dashboard({user, refreshUser}) {
         </button>
         <aside id={'terminal-panel'} className={'card terminal-panel'} aria-label={'Terminal'} inert={!terminalOpen}>
           <div className={'terminal-header'}>
-            <span className={'userHostName'}>{userHostname || 'terminal'}</span>
+            <div className={'terminal-tabs'} role={'tablist'}>
+              <button type={'button'} role={'tab'} aria-selected={activeTab === 'output'}
+                      className={`terminal-tabs-item${activeTab === 'output' ? ' is-active' : ''}`}
+                      onClick={() => setActiveTab('output')}>
+                <span className={'userHostName'}>{userHostname || 'output'}</span>
+              </button>
+              {shells.map(shell => (
+                <div key={shell.id} role={'tab'} aria-selected={activeTab === shell.id}
+                     className={`terminal-tabs-item is-shell${activeTab === shell.id ? ' is-active' : ''}`}>
+                  <button type={'button'} className={'terminal-tabs-name'} onClick={() => setActiveTab(shell.id)}
+                          title={`${shell.login.user}@${shell.login.ipAddress}`}>
+                    <span className={`terminal-tabs-status is-${shell.status}`} aria-label={shell.status}/>
+                    {shell.name}
+                  </button>
+                  <button type={'button'} className={'terminal-tabs-close'} onClick={() => closeShell(shell.id)}
+                          aria-label={`Close the session to ${shell.name}`} title={'Close session'}>✕</button>
+                </div>
+              ))}
+            </div>
             <div className={'flex gap-half'}>
-              <button className={'btn-ghost button-small'} onClick={() => setTerminalOutput([])}>Clear</button>
+              {activeTab === 'output' &&
+                <button className={'btn-ghost button-small'} onClick={() => setTerminalOutput([])}>Clear</button>}
               <button className={'btn-ghost button-small'} onClick={() => toggleTerminal(false)} aria-label={'Hide the terminal'}>✕</button>
             </div>
           </div>
-          <div ref={terminalRef} className={'terminalOutput'}>
+          <div ref={terminalRef} className={`terminalOutput${activeTab === 'output' ? '' : ' is-hidden'}`}>
             {terminalOutput.map(entry => (
               <pre key={entry.id}>{entry.text}</pre>
             ))}
           </div>
+          {shells.length > 0 && <Suspense fallback={null}>
+          {shells.map(shell => (
+            <SshSession key={shell.id} session={shell.session}
+                        active={terminalOpen && activeTab === shell.id}
+                        onStatus={status => setShellStatus(shell.id, status)}/>
+          ))}
+          </Suspense>}
         </aside>
       </div>
     </div>

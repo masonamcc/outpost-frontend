@@ -13,7 +13,8 @@ This repo is the React web app. The backend that runs commands on the host is in
     - Sends Wake-on-LAN packets.
     - Logs in to a device over SSH to check whether Wake-on-LAN is turned on, and turns it on (persistently) if not.
   - **Mount NAS**: checks for the CIFS mount helper.
-- **Servers**: lets you add, ping, test SSH logins to, and remove saved servers.
+- **Servers**: lets you add saved servers, and rename, recategorize, ping and remove them.
+  - **SSH** opens a live shell to the server in a new tab of the terminal drawer (xterm.js over a WebSocket at `/api/shell`). The password is only used to log in.
 - **Scripts**:
   - Write and save shell scripts, then run them over SSH on a saved server you pick.
   - The output streams in live.
@@ -26,7 +27,7 @@ This repo is the React web app. The backend that runs commands on the host is in
   - The SSH login is kept in memory only while the page is open.
 - **Settings**: shows your account details. Admins also manage users and groups here (see below).
 - **Updates**: when a new version is published, an update button appears in the navbar. Clicking it pulls and restarts both containers.
-- **Terminal panel**: shows the raw output of everything Outpost runs.
+- **Terminal panel**: shows the raw output of everything Outpost runs, with a tab for each open SSH session.
 
 ## Users, groups and access
 
@@ -43,7 +44,7 @@ The first account created during setup is an admin. Admins can do the following 
 | Wake devices | Wake-on-LAN packets, online status |
 | Set up Wake-on-LAN | Checking or turning on Wake-on-LAN over SSH |
 | Manage servers | Adding, pinging and removing saved servers |
-| SSH to servers | Testing SSH logins |
+| SSH to servers | Live SSH sessions in the terminal |
 | Run scripts | Running saved scripts |
 | Write scripts | Writing, saving and deleting scripts, and running unsaved ones |
 | Browse files | Browsing, viewing and downloading files on saved servers |

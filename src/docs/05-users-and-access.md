@@ -19,7 +19,7 @@ Each group has a list of features its members can use, set in the feature × gro
 | Wake devices | Wake-on-LAN packets, online status |
 | Set up Wake-on-LAN | Checking or turning on Wake-on-LAN over SSH |
 | Manage servers | Adding, pinging and removing saved servers |
-| SSH to servers | Testing SSH logins |
+| SSH to servers | Opening live SSH sessions |
 | Run scripts | Running saved scripts |
 | Write scripts | Writing, saving and deleting scripts |
 | Browse files | Browsing and downloading files on saved servers |

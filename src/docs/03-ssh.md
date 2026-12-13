@@ -35,12 +35,13 @@ sudo apt install openssh-client sshpass
 ## Add and test the server
 
 1. Go to **Servers → servers** and add the machine by its IP, or save it from **Discover** on the Home page.
-2. Open the machine, press **SSH**, enter its username and password and press **Connect**.
-3. A message like `Connected to <hostname> as <user>` in the terminal means it works.
+2. Press **Edit** on the machine, then **SSH**.
+3. Enter its username and password and press **Open session**.
+4. The terminal opens with a live shell on that machine, in its own tab. Close the tab, or type `exit`, to end the session.
 
 ## How passwords are handled
 
-- Passwords are used for a single request and never stored.
+- Passwords are used to log in and never stored. Live sessions only log in with a password, never with the Outpost host's own SSH keys.
 - The first time Outpost connects to a machine, it accepts and remembers that machine's host key.
 - When something needs root, such as reading root-only folders, turn on **sudo**. The same password is sent to `sudo`, so the user must be allowed to use it.
 

@@ -14,6 +14,7 @@ const apiProxy = {
   '/api': {
     target: backendTarget,
     rewrite: (path) => path.replace(/^\/api/, ''),
+    ws: true, // live SSH sessions at /api/shell
   },
 }
 
