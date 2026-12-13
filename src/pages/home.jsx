@@ -1,4 +1,4 @@
-import {useEffect, useId, useRef, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 import Keyboard from 'react-simple-keyboard'
 import 'react-simple-keyboard/build/css/index.css'
@@ -7,72 +7,17 @@ import {can, hasAllServers} from "../scripts/access.js";
 import {save} from "../scripts/database-scripts.js";
 import {processDiscoverResult} from "../scripts/processors/discoverProcessor.js";
 
-// One rolling wave: a path with two identical periods across 1200 units, so
-// sliding it left by half its width (one period) loops seamlessly.
-const WAVE_PATH = 'M0 100 Q150 40 300 100 T600 100 T900 100 T1200 100 V200 H0 Z'
-
-function QuickWave({className, gradientId}) {
-    return (
-        <div className={`quick-wave-bob ${className}`}>
-            <svg className={'quick-wave'} viewBox={'0 0 1200 200'} preserveAspectRatio={'none'}>
-                <path d={WAVE_PATH} fill={`url(#${gradientId})`}/>
-            </svg>
-        </div>
-    )
-}
-
-// The moving colors behind the QUICK tile (and its fullscreen view): drifting
-// aurora blobs and rolling waves. Pure CSS/SVG animation (see .quick-fx in
-// global-styles.css). Gradient ids are unique per copy, since two can be on
-// screen at once while the tile expands.
+// The scope behind the QUICK tile (and its fullscreen view): a plotting grid
+// with an accent-coloured sweep, all in CSS (see .quick-fx in global-styles.css).
 function QuickFx() {
-    const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
-    const gradient = (name) => `quick-wave-${name}-${uid}`
-
-    return (
-        <div className={'quick-fx'} aria-hidden={'true'}>
-            <div className={'quick-aurora'}>
-                <span className={'quick-blob quick-blob-1'}/>
-                <span className={'quick-blob quick-blob-2'}/>
-                <span className={'quick-blob quick-blob-3'}/>
-                <span className={'quick-blob quick-blob-4'}/>
-                <span className={'quick-blob quick-blob-5'}/>
-            </div>
-
-            <svg width={0} height={0} style={{position: 'absolute'}}>
-                <defs>
-                    <linearGradient id={gradient('a')} x1={'0'} x2={'1'} y1={'0'} y2={'0'}>
-                        <stop offset={'0%'} stopColor={'#e879f9'}/>
-                        <stop offset={'50%'} stopColor={'#22d3ee'}/>
-                        <stop offset={'100%'} stopColor={'#e879f9'}/>
-                    </linearGradient>
-                    <linearGradient id={gradient('b')} x1={'0'} x2={'1'} y1={'0'} y2={'0'}>
-                        <stop offset={'0%'} stopColor={'#fb7185'}/>
-                        <stop offset={'50%'} stopColor={'#818cf8'}/>
-                        <stop offset={'100%'} stopColor={'#fb7185'}/>
-                    </linearGradient>
-                    <linearGradient id={gradient('c')} x1={'0'} x2={'1'} y1={'0'} y2={'0'}>
-                        <stop offset={'0%'} stopColor={'#5eead4'}/>
-                        <stop offset={'50%'} stopColor={'#60a5fa'}/>
-                        <stop offset={'100%'} stopColor={'#5eead4'}/>
-                    </linearGradient>
-                </defs>
-            </svg>
-
-            <QuickWave className={'quick-wave-1'} gradientId={gradient('a')}/>
-            <QuickWave className={'quick-wave-2'} gradientId={gradient('b')}/>
-            <QuickWave className={'quick-wave-3'} gradientId={gradient('c')}/>
-
-            <div className={'quick-sheen'}/>
-        </div>
-    )
+    return <div className={'quick-fx'} aria-hidden={'true'}/>
 }
 
 // Must match the transition length of .quick-overlay in global-styles.css.
 const QUICK_EXPAND_MS = 550
 
 // The large QUICK tile. Tapping it grows a copy of the tile from the tile's
-// exact position to fill the screen; the circled X shrinks it back.
+// exact position to fill the screen; the X shrinks it back.
 // phase: closed -> opening (overlay drawn over the tile) -> open (fullscreen)
 //        -> closing (shrinking back over the tile) -> closed
 function QuickTile({className, children}) {

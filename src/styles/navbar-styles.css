@@ -4,8 +4,7 @@
     z-index: 10;
     width: 100%;
     border-bottom: 1px solid var(--border);
-    background: rgba(22, 23, 29, 0.85);
-    backdrop-filter: blur(8px);
+    background: var(--bg);
 }
 
 .navbar-inner {
@@ -14,7 +13,7 @@
     gap: 1.5rem;
     max-width: 1600px;
     margin: 0 auto;
-    padding: 0.75rem 1.5rem;
+    padding: 0.6rem 1.5rem;
 }
 
 .navbar-brand {
@@ -22,9 +21,10 @@
     align-items: center;
     gap: 0.5rem;
     color: var(--text-h);
+    font-family: var(--mono);
     font-weight: 700;
-    letter-spacing: 2px;
-    font-size: 0.95rem;
+    letter-spacing: 0.2em;
+    font-size: 0.85rem;
 }
 
 .navbar-brand svg {
@@ -32,10 +32,10 @@
 }
 
 .navbar-version {
-    padding: 0.1rem 0.45rem;
+    padding: 0.05rem 0.4rem;
     border: 1px solid var(--border-strong);
-    border-radius: 999px;
-    color: var(--text);
+    border-radius: var(--radius-sm);
+    color: var(--muted);
     font-family: var(--mono);
     font-size: 0.7rem;
     font-weight: 500;
@@ -48,24 +48,29 @@
     flex: 1;
 }
 
+/* Tabs: mono caps; the active one gets an accent bar along the bottom. */
 .nav-link {
     padding: 0.4rem 0.8rem;
-    border-radius: var(--radius-sm);
-    color: var(--text);
+    border-radius: 0;
+    color: var(--muted);
     text-decoration: none;
-    font-size: 0.9rem;
-    font-weight: 500;
-    transition: background 0.15s, color 0.15s;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    box-shadow: inset 0 -2px 0 transparent;
+    transition: color 0.12s, box-shadow 0.12s;
 }
 
 .nav-link:hover {
-    background: var(--surface-2);
     color: var(--text-h);
+    box-shadow: inset 0 -2px 0 var(--border-strong);
 }
 
 .nav-link.active {
-    background: var(--accent-bg);
     color: var(--accent);
+    box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 .navbar-actions {
@@ -91,10 +96,12 @@
     justify-content: center;
     width: 1.75rem;
     height: 1.75rem;
-    border-radius: 50%;
+    border: 1px solid var(--accent-border);
+    border-radius: var(--radius-sm);
     background: var(--accent-bg);
     color: var(--accent);
-    font-size: 0.8rem;
+    font-family: var(--mono);
+    font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
 }
@@ -154,17 +161,14 @@
 }
 
 .update-dot {
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
+    width: 6px;
+    height: 6px;
     background: var(--accent);
-    box-shadow: 0 0 0 0 var(--accent-border);
-    animation: update-pulse 2s ease-out infinite;
+    animation: update-blink 1.2s steps(1) infinite;
 }
 
-@keyframes update-pulse {
-    0% { box-shadow: 0 0 0 0 var(--accent-border); }
-    70%, 100% { box-shadow: 0 0 0 0.45rem rgba(255, 191, 0, 0); }
+@keyframes update-blink {
+    50% { opacity: 0.2; }
 }
 
 @media (prefers-reduced-motion: reduce) {
