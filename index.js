@@ -228,6 +228,36 @@ function hostSpawn(command) {
 }
 app.use('/files', require('./files')({ hostSpawn }));
 
+// ---------- Server time ----------
+// GET /time -> { now, offsetMinutes, zone }: the host's clock (ms since the
+// epoch) and its timezone, for the clock in the navbar. The container shares
+// the host's clock but maybe not its timezone, so the zone comes from `date`
+// on the host. It's cached for 10 minutes; the time itself is always fresh.
+let hostZone = null; // { offsetMinutes, zone, at }
+function readHostZone() {
+    return new Promise((resolve) => {
+        const proc = hostSpawn("date '+%z %Z'");
+        let out = '';
+        proc.stdout.on('data', (data) => { out += data; });
+        proc.on('error', () => resolve(null));
+        proc.on('close', () => {
+            const match = /^([+-])(\d{2})(\d{2}) (\S+)/.exec(out.trim());
+            if (!match) return resolve(null);
+            const minutes = Number(match[2]) * 60 + Number(match[3]);
+            resolve({ offsetMinutes: match[1] === '-' ? -minutes : minutes, zone: match[4] });
+        });
+    });
+}
+app.get('/time', async (req, res) => {
+    if (!hostZone || Date.now() - hostZone.at > 10 * 60_000) {
+        const zone = await readHostZone();
+        hostZone = zone
+            ? { ...zone, at: Date.now() }
+            : { offsetMinutes: -new Date().getTimezoneOffset(), zone: '', at: Date.now() };
+    }
+    res.json({ now: Date.now(), offsetMinutes: hostZone.offsetMinutes, zone: hostZone.zone });
+});
+
 // ---------- Accounts & groups (admins only) ----------
 app.use('/admin', access.router);
 
