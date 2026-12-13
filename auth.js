@@ -339,6 +339,7 @@ router.get('/me', requireAuth, (req, res) => {
 module.exports = {
     router,
     requireAuth,
+    verifyToken,
     DATA_DIR,
     ADMIN_GROUP,
     loadUsers,

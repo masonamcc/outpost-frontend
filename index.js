@@ -316,9 +316,14 @@ app.get('/health', (req, res) => {
     });
 });
 
-app.listen(PORT, HOST, () => {
+const server = app.listen(PORT, HOST, () => {
     console.log(`Server listening on http://${HOST}:${PORT}`);
 });
+
+// ---------- Live SSH sessions ----------
+// WebSocket at /shell (see shell.js). It signs in with its first message,
+// since browsers can't send an Authorization header on a WebSocket.
+require('./shell')(server, { verifyToken: auth.verifyToken, isDocker });
 
 function saveFile(compose) {
     fs.writeFileSync(composePath, YAML.stringify(compose));

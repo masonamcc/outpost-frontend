@@ -89,7 +89,7 @@ Feature keys:
 | `wake` | Wake devices | `wake` and `deviceStatus` actions |
 | `wol` | Set up Wake-on-LAN | `wolCheck` and `wolEnable` actions over SSH; `deviceStatus` |
 | `servers` | Manage servers | `ping`, editing the saved device list |
-| `ssh` | SSH to servers | The `sshTest` action |
+| `ssh` | SSH to servers | The `sshTest` action; live sessions at `/shell` |
 | `scripts` | Run scripts | Listing and running saved scripts |
 | `scriptsEdit` | Write scripts | Creating, editing and deleting scripts, and running unsaved ones |
 | `files` | Browse files | Listing, viewing and downloading files over SSH |
@@ -116,6 +116,17 @@ Every request logs in again with the password it's sent, so nothing is kept on t
 
 Paths must be absolute and are normalized. Problems with the path come back as `400 { error }`. Failed logins come back as `502 { error, output, exitCode }`, where `output` is ssh's or sudo's stderr.
 
+### Live SSH sessions
+
+`shell.js` serves a WebSocket at `/shell` (`/api/shell` through nginx) for the terminal drawer's SSH tabs.
+
+- `ssh` runs on the host in a pseudo-terminal (`@lydell/node-pty`, which ships prebuilt binaries for Linux x64 and arm64), so full-screen programs, Ctrl+C and resizing work.
+- Browsers can't send an `Authorization` header on a WebSocket, so the first message signs in: `{type: 'start', token, user, password, ipAddress, cols, rows}`. The token isn't put in the URL, so it stays out of proxy logs.
+- After that, the client sends `{type: 'input', data}` and `{type: 'resize', cols, rows}`. The server sends `{type: 'output', data}`, then `{type: 'exit', code}` or `{type: 'error', message}`, and closes.
+- It needs the `ssh` feature, and the user's server access is checked as for actions.
+- Logins are password-only (`PubkeyAuthentication=no`), so the host's own SSH keys never let anyone in. The password is typed into ssh's prompt once; it never goes on a command line or in the environment. With no password, the user types it into the session.
+- Each user can have 4 sessions open, and the server 16. The token and permission are checked again every minute, so signing someone out or removing the feature ends their sessions.
+
 ### Updates
 
 `updates.js` finds its own install from the labels Docker Compose puts on its containers. It compares each running image's digest with the same tag on Docker Hub, and reads the version and changelog from the image's labels without downloading the image. Those labels are stamped on at build time by `build-labels.cjs`.
@@ -136,6 +147,7 @@ All routes need a signed-in user except `/health` and `/auth/status`, `/auth/reg
 | `POST /action/:name` | depends on the action | `{ params }` → streamed output |
 | `POST /run` | admins | `{ command }` → streamed output |
 | `GET/POST /scripts`, `PATCH/DELETE /scripts/:id` | scripts / scriptsEdit | Saved scripts |
+| `WS /shell` | ssh | Live SSH session (see below) |
 | `POST /files/list`, `/files/read`, `/files/download` | files | `{ user, password, ipAddress, sudo, path }` → listing / preview / file bytes |
 | `POST /scripts/run` | scripts / scriptsEdit | `{ scriptId \| content, user, password, ipAddress, sudo }` → streamed output |
 | `GET/POST /admin/users`, `PATCH/DELETE /admin/users/:username` | admins | Accounts |
@@ -190,6 +202,7 @@ access.js         features, groups, permission checks, /admin routes
 actions.js        named actions and the commands they build
 scripts.js        saved scripts and running them over SSH
 files.js          browsing files on saved servers over SSH
+shell.js          live SSH sessions over a WebSocket
 updates.js        update checks and self-update
 build-labels.cjs  image labels (version, revision, changelog) used by updates
 Dockerfile        node:24 image, port 4456

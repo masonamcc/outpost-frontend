@@ -30,7 +30,7 @@ const FEATURES = [
     { key: 'wake', label: 'Wake devices', description: 'Send Wake-on-LAN packets and see which devices are online.' },
     { key: 'wol', label: 'Set up Wake-on-LAN', description: 'Log in to devices over SSH to check or turn on Wake-on-LAN.' },
     { key: 'servers', label: 'Manage servers', description: 'Add, edit, remove and ping saved servers.' },
-    { key: 'ssh', label: 'SSH to servers', description: 'Test SSH logins to saved servers.' },
+    { key: 'ssh', label: 'SSH to servers', description: 'Test SSH logins to saved servers, and open live SSH sessions to them in the terminal.' },
     { key: 'scripts', label: 'Run scripts', description: 'Run saved scripts on saved servers (with their own SSH login).' },
     { key: 'scriptsEdit', label: 'Write scripts', description: 'Write, save, change and delete scripts, and run unsaved ones.' },
     { key: 'files', label: 'Browse files', description: 'Browse, view and download files on saved servers (with their own SSH login).' },
