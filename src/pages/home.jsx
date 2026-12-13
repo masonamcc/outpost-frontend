@@ -260,7 +260,7 @@ function DiscoverScreen({scan, scanning, onRescan, components, setComponents, ca
                                 ? <span className={'discover-tag'}>Saved</span>
                                 : canAdd && <button className={'button-small'} onClick={() => addDevice(device)}
                                           disabled={adding !== null}>
-                                    {adding === device.ip ? 'Adding…' : 'Add'}
+                                    {adding === device.ip ? 'Saving…' : 'Save Server'}
                                   </button>}
                     </div>
                 ))}
