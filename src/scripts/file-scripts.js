@@ -1,4 +1,4 @@
-import {apiFetch} from './api.js'
+import {apiFetch, getToken, signOut} from './api.js'
 import {sshLoginError} from './processors/sshErrors.js'
 
 // Browsing files on saved servers over SSH (see the backend's files.js).
@@ -22,6 +22,42 @@ async function post(path, login, body) {
         throw error
     }
     throw new Error(data.error || `Something went wrong (HTTP ${response.status})`)
+}
+
+// Uploads one File into the folder `dir`. XHR rather than fetch, for upload
+// progress: onProgress(sentBytes). Never replaces an existing file (error.exists).
+// Returns {promise, abort}.
+export function uploadFile(login, dir, file, onProgress) {
+    const xhr = new XMLHttpRequest()
+    const promise = new Promise((resolve, reject) => {
+        const info = JSON.stringify({...login, dir, name: file.name})
+        const bytes = new TextEncoder().encode(info)
+        let binary = ''
+        bytes.forEach(b => { binary += String.fromCharCode(b) })
+
+        xhr.open('POST', '/api/files/upload')
+        const token = getToken()
+        if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream')
+        xhr.setRequestHeader('X-Outpost-Upload', btoa(binary))
+        xhr.upload.onprogress = (e) => onProgress?.(e.loaded)
+        xhr.onerror = () => reject(new Error(`Couldn't upload ${file.name}: the connection to Outpost dropped.`))
+        xhr.onabort = () => reject(Object.assign(new Error('Upload cancelled.'), {cancelled: true}))
+        xhr.onload = () => {
+            let data = {}
+            try { data = JSON.parse(xhr.responseText) } catch { /* not JSON */ }
+            if (xhr.status >= 200 && xhr.status < 300) return resolve(data)
+            if (xhr.status === 401 && token) signOut()
+            if (xhr.status === 502) {
+                const reason = sshLoginError(data.output, data.exitCode)
+                return reject(Object.assign(new Error(reason || [data.error, data.output].filter(Boolean).join(' ')), {loginFailed: true}))
+            }
+            if (xhr.status === 413) return reject(new Error(`${file.name} is too big for the proxy in front of Outpost.`))
+            reject(Object.assign(new Error(data.error || `Couldn't upload ${file.name} (HTTP ${xhr.status})`), {exists: xhr.status === 409}))
+        }
+        xhr.send(file)
+    })
+    return {promise, abort: () => xhr.abort()}
 }
 
 // Deletes `names` (entries of the folder `dir`) for good.

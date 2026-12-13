@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 import {useSearchParams} from "react-router";
-import {deleteFiles, fetchFile, listFiles, readFile, saveBlob, transferFiles} from "../scripts/file-scripts.js";
+import {deleteFiles, fetchFile, listFiles, readFile, saveBlob, transferFiles, uploadFile} from "../scripts/file-scripts.js";
 import {can} from "../scripts/access.js";
 import {lastSshUser, rememberSshUser} from "../scripts/saved-scripts.js";
 import {Check, ConfirmModal, PasswordInput} from "./user-admin.jsx";
@@ -467,6 +467,11 @@ export default function Files({user, components}) {
     const [clipboard, setClipboard] = useState(null) // {mode: 'copy'|'move', ip, serverName, dir, names}
     const [transfer, setTransfer] = useState(null) // {mode, count, done, total} while copying
     const [deleting, setDeleting] = useState(null) // {ip, dir, names} waiting for "Delete" to be confirmed
+    const [upload, setUpload] = useState(null) // {serverName, dir, count, index, name, sent, total} while uploading
+    const [dragging, setDragging] = useState(false)
+    const uploadAbort = useRef(null) // aborts the file being sent; null when not uploading
+    const fileInput = useRef(null)
+    useEffect(() => () => uploadAbort.current?.(), []) // leaving the page stops an upload
 
     const loginOf = (ip, s) => ({user: s.user, password: s.password, sudo: s.sudo, ipAddress: ip})
     // Thumbnails for the current server's login, dropped when it changes.
@@ -634,7 +639,7 @@ export default function Files({user, components}) {
     }
 
     const sameFolder = !!clipboard && current && clipboard.ip === serverIp && clipboard.dir === listing.path
-    const pasteBlocked = !clipboard || !current || !!transfer || sameFolder
+    const pasteBlocked = !clipboard || !current || !!transfer || !!upload || sameFolder
     const pasteLabel = clipboard?.mode === 'move' ? 'Move here' : 'Paste here'
     const serverName = server?.name || serverIp
     const them = clipboard?.names.length === 1 ? 'it' : 'them'
@@ -649,6 +654,84 @@ export default function Files({user, components}) {
             return `Next: open the folder you want ${them} in. It can be on ${serverName} or on another server from the Servers list. Then press ${pasteLabel}.`
         }
         return null
+    }
+
+    const busy = !!transfer || !!upload
+
+    // Uploads files one at a time into the folder shown. Names already there are skipped.
+    async function startUpload(files, folders = 0) {
+        if (!files.length && !folders) return
+        const target = {ip: serverIp, dir: listing.path, login: loginOf(serverIp, session), serverName}
+        const taken = new Set(listing.entries.map(e => e.name))
+        const todo = files.filter(f => !taken.has(f.name))
+        const skipped = files.filter(f => taken.has(f.name)).map(f => f.name)
+        const failed = []
+        const total = todo.reduce((sum, f) => sum + f.size, 0)
+        let before = 0
+        let stopped = ''
+        setNotice('')
+        for (let i = 0; i < todo.length; i++) {
+            const file = todo[i]
+            setUpload({serverName: target.serverName, dir: target.dir, count: todo.length, index: i, name: file.name, sent: before, total})
+            const job = uploadFile(target.login, target.dir, file,
+                (sent) => setUpload(prev => prev && {...prev, sent: before + sent}))
+            uploadAbort.current = job.abort
+            try {
+                await job.promise
+            } catch (err) {
+                if (err.cancelled) { stopped = 'Upload cancelled.'; break }
+                if (err.exists) skipped.push(file.name)
+                else if (err.loginFailed) { stopped = err.message; break }
+                else failed.push(err.message)
+            }
+            before += file.size
+        }
+        uploadAbort.current = null
+        setUpload(null)
+        setReloads(n => n + 1)
+        const problems = [
+            stopped,
+            folders ? `Folders can't be uploaded, only files, so ${folders === 1 ? '1 folder was' : `${folders} folders were`} skipped.` : '',
+            skipped.length ? `Skipped ${skipped.length === 1 ? skipped[0] : `${skipped.length} files`}: something with the same name is already there.` : '',
+            ...failed,
+        ].filter(Boolean)
+        if (problems.length) setNotice(problems.join(' '))
+    }
+
+    function pickFiles(e) {
+        const files = [...e.target.files]
+        e.target.value = ''
+        startUpload(files)
+    }
+
+    const canDrop = canWrite && current && !busy
+    function dragOver(e) {
+        if (!canDrop || ![...e.dataTransfer.types].includes('Files')) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+        if (!dragging) setDragging(true)
+    }
+
+    function dragLeave(e) {
+        if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false)
+    }
+
+    function drop(e) {
+        setDragging(false)
+        if (!canDrop || ![...e.dataTransfer.types].includes('Files')) return
+        e.preventDefault()
+        const files = []
+        let folders = 0
+        const items = [...e.dataTransfer.items].filter(item => item.kind === 'file')
+        items.forEach(item => {
+            const entry = item.webkitGetAsEntry?.()
+            if (entry?.isDirectory) folders++
+            else {
+                const file = item.getAsFile()
+                if (file) files.push(file)
+            }
+        })
+        startUpload(files, folders)
     }
 
     function askDelete() {
@@ -742,7 +825,28 @@ export default function Files({user, components}) {
                         </div>}
                 </div>
 
-                <div className={'card flex-column gap-1 files-main'}>
+                <div className={`card flex-column gap-1 files-main${dragging ? ' is-dropping' : ''}`}
+                     onDragOver={dragOver} onDragLeave={dragLeave} onDrop={drop}>
+                    {dragging &&
+                        <div className={'files-drop'}>
+                            Drop to upload to <strong>{serverName}:{listing?.path}</strong>
+                        </div>}
+
+                    {canWrite && upload &&
+                        <div className={'files-actions'}>
+                            <div className={'files-actions-group files-progress'}>
+                                <span>
+                                    Uploading {upload.count > 1 ? `${upload.index + 1} of ${upload.count}: ` : ''}{upload.name}
+                                    {upload.total ? ` · ${formatSize(upload.sent)} of ${formatSize(upload.total)}` : ''}
+                                </span>
+                                <div className={'meter'}>
+                                    <div className={'meter-fill'}
+                                         style={{width: `${upload.total ? Math.min(100, upload.sent / upload.total * 100) : 100}%`}}/>
+                                </div>
+                                <button className={'btn-ghost button-small'} onClick={() => uploadAbort.current?.()}>Cancel</button>
+                            </div>
+                            <p className={'stat-detail files-clipboard-hint'}>To {upload.serverName}:{upload.dir}. Keep this page open until it's done.</p>
+                        </div>}
                     {canWrite && transfer &&
                         <div className={'files-actions'}>
                             <div className={'files-actions-group files-progress'}>
@@ -822,6 +926,13 @@ export default function Files({user, components}) {
                                     onClick={() => { setNotice(''); setReloads(n => n + 1) }}>
                                 {loading ? 'Loading…' : 'Refresh'}
                             </button>
+                            {canWrite &&
+                                <>
+                                    <button className={'button-small'} disabled={!current || busy}
+                                            title={'Upload files to this folder (or drag them onto the list)'}
+                                            onClick={() => fileInput.current?.click()}>Upload</button>
+                                    <input ref={fileInput} type={'file'} multiple hidden onChange={pickFiles}/>
+                                </>}
                         </div>
 
                         <div className={'files-filters'}>
@@ -856,13 +967,13 @@ export default function Files({user, components}) {
                             <div className={'files-actions'}>
                                 <div className={'files-actions-group'}>
                                     <span>{selected.size} selected</span>
-                                    <button className={'button-small'} disabled={!!transfer}
+                                    <button className={'button-small'} disabled={busy}
                                             title={'Copy, then open the folder (on any server) to paste into'}
                                             onClick={() => toClipboard('copy')}>Copy</button>
-                                    <button className={'button-small'} disabled={!!transfer}
+                                    <button className={'button-small'} disabled={busy}
                                             title={'Move: open the folder (on any server) to move into next'}
                                             onClick={() => toClipboard('move')}>Cut</button>
-                                    <button className={'warning button-small'} disabled={!!transfer}
+                                    <button className={'warning button-small'} disabled={busy}
                                             onClick={askDelete}>Delete</button>
                                     <button className={'btn-ghost button-small'} onClick={() => tickAll(false)}>Clear</button>
                                 </div>
@@ -871,8 +982,10 @@ export default function Files({user, components}) {
                                 </p>
                             </div>}
 
-                        {canWrite && current && !selected.size && !clipboard && !transfer && visible.length > 0 &&
-                            <p className={'stat-detail files-hint'}>Tick items to copy, move or delete them.</p>}
+                        {canWrite && current && !selected.size && !clipboard && !busy &&
+                            <p className={'stat-detail files-hint'}>
+                                {visible.length > 0 ? 'Tick items to copy, move or delete them. ' : ''}Drag files here or press Upload to add files to this folder.
+                            </p>}
 
                         {error &&
                             <div className={'files-error flex gap-half space-between'}>
@@ -901,7 +1014,7 @@ export default function Files({user, components}) {
                                              onClick={() => open(entry)}
                                              onKeyDown={(e) => {
                                                  if (e.key === 'Enter') open(entry)
-                                                 else if (e.key === 'Delete' && canWrite && selected.size && !transfer) askDelete()
+                                                 else if (e.key === 'Delete' && canWrite && selected.size && !busy) askDelete()
                                              }}>
                                             {canWrite &&
                                                 <span className={`files-tile-select${selected.size ? ' is-shown' : ''}`} onClick={(e) => e.stopPropagation()}>
@@ -946,7 +1059,7 @@ export default function Files({user, components}) {
                                          onClick={() => open(entry)}
                                          onKeyDown={(e) => {
                                                  if (e.key === 'Enter') open(entry)
-                                                 else if (e.key === 'Delete' && canWrite && selected.size && !transfer) askDelete()
+                                                 else if (e.key === 'Delete' && canWrite && selected.size && !busy) askDelete()
                                              }}>
                                         {canWrite &&
                                             <span className={'files-select'} role={'cell'} onClick={(e) => e.stopPropagation()}>

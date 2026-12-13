@@ -2678,3 +2678,27 @@ button.active-tab {
     overflow: auto;
     word-break: break-all;
 }
+
+/* Uploads: drop files onto the folder */
+.files-main {
+    position: relative;
+}
+
+.files-main.is-dropping {
+    outline: 2px dashed var(--accent, currentColor);
+    outline-offset: -6px;
+}
+
+.files-drop {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    text-align: center;
+    border-radius: inherit;
+    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    pointer-events: none;
+}
