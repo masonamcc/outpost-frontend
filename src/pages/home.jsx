@@ -6,6 +6,7 @@ import {executeOnTerminal} from "../scripts/server-scripts.js";
 import {can, hasAllServers} from "../scripts/access.js";
 import {save} from "../scripts/database-scripts.js";
 import {processDiscoverResult} from "../scripts/processors/discoverProcessor.js";
+import HelpScreen from "./help-screen.jsx";
 
 // The scope behind the QUICK tile (and its fullscreen view): a plotting grid
 // with an accent-coloured sweep, all in CSS (see .quick-fx in global-styles.css).
@@ -244,6 +245,11 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
         if (!scanning) runDiscover()
     }
 
+    const beginHelp = function () {
+        setScreen('help')
+        updateBreadcrumb('help')
+    }
+
     const updateBreadcrumb = function(crumbName) {
         setBreadcrumb(prev => prev.at(-1) === crumbName ? prev : [...prev, crumbName])
     }
@@ -290,9 +296,15 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
                                 QUICK
                             </label>
                         </QuickTile>
-                        <button>
+                        <button onClick={beginHelp} className={'discover-tile'}>
+                            <svg className={'tile-icon'} width={'22'} height={'22'} viewBox={'0 0 24 24'} fill={'none'}
+                                 stroke={'currentColor'} strokeWidth={'2'} strokeLinecap={'round'} strokeLinejoin={'round'} aria-hidden={'true'}>
+                                <circle cx={'12'} cy={'12'} r={'10'}/>
+                                <path d={'M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3'}/>
+                                <path d={'M12 17h.01'}/>
+                            </svg>
                             <label>
-                                test
+                                Help
                             </label>
                         </button>
                         <button>
@@ -323,6 +335,8 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
                         canAdd={hasAllServers(user)}
                     />
                 }
+
+                {screen === 'help' && <HelpScreen/>}
 
             </section>
         </div>
