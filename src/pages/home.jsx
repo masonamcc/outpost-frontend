@@ -566,9 +566,11 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
                 {screen === 'home' && !customizing &&
                     <div className={'grid fullwidth has-3-col gap-half home-grid fade-in'}>
                         {tiles.map(id => id === 'quick'
-                            ? <QuickTile key={id} className={'home-tile'}>
-                                <label>QUICK</label>
-                              </QuickTile>
+                            ? <>
+                            </>
+                            // <QuickTile key={id} className={'home-tile'}>
+                            //     <label>QUICK</label>
+                            //   </QuickTile>
                             : <InfoTile key={id} icon={id} label={shortcut(id).label}
                                         onClick={() => openTile(id)} {...tileInfo(id)}/>)}
                         {tiles.length === 0 &&
