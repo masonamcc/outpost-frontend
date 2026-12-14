@@ -63,7 +63,7 @@
 /* Tile labels in spaced small capitals. */
 :root[data-theme='paper'] :is(.home-grid > * label, .quick-tile > label, .quick-overlay-label label) {
     font-family: var(--serif);
-    font-size: 0.9rem;
+    font-size: var(--page-title-size);
     font-variant: small-caps;
     letter-spacing: 0.08em;
     text-transform: lowercase;

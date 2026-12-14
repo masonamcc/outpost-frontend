@@ -6,7 +6,8 @@ This repo is the React web app. The backend that runs commands on the host is in
 
 ## Features
 
-- **Home**: CPU, memory, disk and Docker container stats for the host, plus quick tools:
+- **Home**: CPU, memory, disk and Docker container stats for the host, plus a grid of shortcut tiles.
+  - **Customize** adds, removes and reorders tiles. Each user's tiles are kept in their browser; the shortcuts are listed in `src/scripts/home-shortcuts.js`, and only the ones a user's groups allow are offered.
   - **Discover**: scans the local network and saves the devices it finds, including their MAC addresses.
   - **Wake**:
     - Shows which saved devices are online.

@@ -49,12 +49,54 @@ function CategoryOptions({current}) {
     </>
 }
 
+// Online dot for a saved server. status: 'online' | 'offline' | 'checking' | undefined (not checked).
+const STATUS_TEXT = {online: 'Online', offline: 'Offline', checking: 'Checking…'}
+function OnlineDot({status}) {
+    const kind = status === 'online' ? 'success' : status === 'offline' ? 'failed' : 'pending'
+    const text = STATUS_TEXT[status] || 'Not checked yet'
+    return <span className={`${kind}-indicator server-dot${status === 'checking' ? ' is-checking' : ''}`}
+                 title={text} role={'img'} aria-label={text}/>
+}
+
+// Pings one address without streaming into the terminal. true/false, or
+// null when the ping couldn't be run (e.g. no access).
+async function pingQuietly(ip) {
+    try {
+        const response = await pingServer(ip)
+        if (!response?.ok) return null
+        return processPingResults((await response.text()).split('\n'))
+    } catch (err) {
+        console.error(err)
+        return null
+    }
+}
+
+// Runs `work` over `items`, at most `limit` at a time.
+async function inBatches(items, limit, work) {
+    let next = 0
+    const worker = async () => {
+        while (next < items.length) {
+            const item = items[next++]
+            await work(item)
+        }
+    }
+    await Promise.all(Array.from({length: Math.min(limit, items.length)}, worker))
+}
+
+// "just now", "4m ago", "2h ago"
+function timeAgo(time) {
+    const minutes = Math.floor((Date.now() - time) / 60000)
+    if (minutes < 1) return 'just now'
+    if (minutes < 60) return `${minutes}m ago`
+    return `${Math.floor(minutes / 60)}h ago`
+}
+
 // The SSH username last used for a server, remembered in this browser.
 const SSH_USER_KEY = (ip) => `outpost-ssh-user:${ip}`
 
 // The Saved servers view: the list, adding, and editing a server (rename,
 // category, ping, remove, and opening a live SSH session in the terminal).
-function SavedServers({user, components, setComponents, handleTerminalOutput, openShell}) {
+function SavedServers({user, components, setComponents, handleTerminalOutput, appendTerminal, openShell}) {
 
     // "Manage servers" covers editing, removing and ping; "SSH to servers" sessions.
     const canManage = can(user, 'servers')
@@ -75,6 +117,12 @@ function SavedServers({user, components, setComponents, handleTerminalOutput, op
     const [editName, setEditName] = useState('')
     const [editCategory, setEditCategory] = useState('')
     const [savingEdit, setSavingEdit] = useState(false)
+
+    // Online status by IP, from Ping All or a single ping.
+    const [statuses, setStatuses] = useState({})
+    const [pingingAll, setPingingAll] = useState(false)
+    const [checkedAt, setCheckedAt] = useState(null)
+    const setStatus = (ip, status) => setStatuses(prev => ({...prev, [ip]: status}))
 
     // Modal: 'ssh' | 'remove' | null
     const [modal, setModal] = useState(null)
@@ -179,7 +227,9 @@ function SavedServers({user, components, setComponents, handleTerminalOutput, op
             const pingResponse = await pingServer(ip)
             // Streams into the terminal panel and gives back the full output.
             const output = await handleTerminalOutput(pingResponse)
-            setPingStatus(await processPingResults(output.split('\n')))
+            const online = await processPingResults(output.split('\n'))
+            setPingStatus(online)
+            setStatus(ip, online ? 'online' : 'offline')
         } catch (err) {
             console.error(err)
             setPingStatus(false)
@@ -187,6 +237,37 @@ function SavedServers({user, components, setComponents, handleTerminalOutput, op
             setWaiting(false)
         }
     }
+
+    // Pings every saved server, a few at a time, and fills in their dots.
+    // Only a one-line summary goes to the terminal.
+    const pingAll = async function () {
+        const ips = [...new Set((components || []).map(c => c.ipAddress).filter(Boolean))]
+        if (!ips.length || pingingAll) return
+        setPingingAll(true)
+        setStatuses(prev => ({...prev, ...Object.fromEntries(ips.map(ip => [ip, 'checking']))}))
+
+        const results = {}
+        await inBatches(ips, 8, async (ip) => {
+            const online = await pingQuietly(ip)
+            results[ip] = online
+            setStatus(ip, online === null ? undefined : online ? 'online' : 'offline')
+        })
+
+        const nameOf = (ip) => components.find(c => c.ipAddress === ip)?.name || ip
+        const up = ips.filter(ip => results[ip] === true)
+        const down = ips.filter(ip => results[ip] === false)
+        const failed = ips.filter(ip => results[ip] === null)
+        appendTerminal?.([
+            `Ping all: ${up.length} of ${ips.length} online`,
+            down.length ? `Offline: ${down.map(nameOf).join(', ')}` : '',
+            failed.length ? `Couldn't ping: ${failed.map(nameOf).join(', ')}` : '',
+        ].filter(Boolean).join('\n'))
+
+        setCheckedAt(Date.now())
+        setPingingAll(false)
+    }
+
+    const onlineCount = (components || []).filter(c => statuses[c.ipAddress] === 'online').length
 
     const openSshLogin = function () {
         setSshUser(localStorage.getItem(SSH_USER_KEY(editing.ipAddress)) || sshUser)
@@ -221,6 +302,21 @@ function SavedServers({user, components, setComponents, handleTerminalOutput, op
                 </div>
             </div>
 
+            {screen === 'overview' && canManage && components?.length > 0 &&
+                <div className={'server-toolbar'} role={'toolbar'} aria-label={'Server tools'}>
+                    <button className={'button-small server-tool'} onClick={pingAll} disabled={pingingAll}>
+                        <svg width={'14'} height={'14'} viewBox={'0 0 24 24'} fill={'none'} stroke={'currentColor'}
+                             strokeWidth={'2'} strokeLinecap={'round'} strokeLinejoin={'round'} aria-hidden={'true'}>
+                            <path d={'M3 12h4l3-8 4 16 3-8h4'}/>
+                        </svg>
+                        {pingingAll ? 'Pinging…' : 'Ping All'}
+                    </button>
+                    {checkedAt && !pingingAll &&
+                        <span className={'server-toolbar-summary'}>
+                            <strong>{onlineCount}</strong> of {components.length} online · checked {timeAgo(checkedAt)}
+                        </span>}
+                </div>}
+
             <div className={'flex-column gap-1'}>
 
                 {screen === 'overview' &&
@@ -228,8 +324,11 @@ function SavedServers({user, components, setComponents, handleTerminalOutput, op
                         <div className={'grid has-4-col gap-half fade-in'}>
                             {components.map((component, index) => (
                                 <div className={'list-item flex space-between'} key={component.id ?? index}>
-                                    <div>
-                                        <p className={'list-item-title'}>{component.name}</p>
+                                    <div className={'server-card-text'}>
+                                        <p className={'list-item-title server-card-title'}>
+                                            <OnlineDot status={statuses[component.ipAddress]}/>
+                                            {component.name}
+                                        </p>
                                         <p className={'stat-detail mono'}>
                                             {component.ipAddress}{component.category ? ` · ${component.category}` : ''}
                                         </p>
@@ -489,7 +588,7 @@ const allowed = (user, view) => view.admin ? !!user?.isAdmin : can(user, ...view
 
 // Everything server-related: a grid of tiles, each opening a view (like Home's
 // Discover). The open view is in the URL (?view=), so back and forward work.
-function Servers({user, hostIp, components, setComponents, handleTerminalOutput, refreshUser, openShell}) {
+function Servers({user, hostIp, components, setComponents, handleTerminalOutput, appendTerminal, refreshUser, openShell}) {
     const [params, setParams] = useSearchParams()
     const view = VIEWS.find(v => v.key === params.get('view') && allowed(user, v)) || null
 
@@ -520,7 +619,8 @@ function Servers({user, hostIp, components, setComponents, handleTerminalOutput,
 
                 {view?.key === 'servers' &&
                     <SavedServers user={user} components={components} setComponents={setComponents}
-                                  handleTerminalOutput={handleTerminalOutput} openShell={openShell}/>}
+                                  handleTerminalOutput={handleTerminalOutput} appendTerminal={appendTerminal}
+                                  openShell={openShell}/>}
                 {view?.key === 'files' && <Files user={user} components={components}/>}
                 {view?.key === 'wake' &&
                     <WakeScreen user={user} components={components} setComponents={setComponents}

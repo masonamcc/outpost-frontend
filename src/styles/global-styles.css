@@ -866,9 +866,9 @@ button.active-tab {
 /* A short accent rule slides in under the label on hover. */
 .home-grid > * label {
     font-family: var(--mono);
-    font-size: 0.75rem;
+    font-size: var(--page-title-size);
     font-weight: 600;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.06em;
     line-height: 1.2;
     text-transform: uppercase;
     color: var(--text-h);
@@ -876,6 +876,10 @@ button.active-tab {
     background: linear-gradient(var(--accent), var(--accent)) left bottom / 0 1px no-repeat;
     padding-bottom: 0.2rem;
     transition: background-size 0.2s ease;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
 
 .home-grid > button:hover:not(:disabled) label {
@@ -966,9 +970,114 @@ button.active-tab {
     max-width: 100%;
     overflow: hidden;
     font-size: 0.72rem;
-    color: var(--muted);
+    color: var(--text);
     white-space: nowrap;
     text-overflow: ellipsis;
+}
+
+/* ---------- Customizing Home's tiles ---------- */
+
+.breadcrumb-tools {
+    display: flex;
+    gap: 0.4rem;
+    margin-left: auto;
+}
+
+.home-grid > .edit-tile {
+    justify-content: space-between;
+    border-style: dashed;
+    border-color: var(--accent-border);
+}
+
+/* Drag a tile to move it (useTileDrag in home.jsx). */
+.home-grid > .edit-tile {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.home-grid > .edit-tile.is-dragging {
+    z-index: 5;
+    cursor: grabbing;
+    border-style: solid;
+    border-color: var(--accent);
+    box-shadow: var(--shadow);
+    opacity: 0.92;
+}
+
+.home-grid.is-dragging,
+.home-grid.is-dragging * {
+    cursor: grabbing;
+}
+
+.edit-tile-controls {
+    display: flex;
+    gap: 0.15rem;
+}
+
+.edit-tile-controls .button-small {
+    padding: 0.15rem 0.45rem;
+    font-size: 0.7rem;
+    line-height: 1;
+}
+
+.edit-tile-controls .button-small:disabled {
+    opacity: 0.3;
+}
+
+.edit-tile-controls .edit-tile-remove:hover:not(:disabled) {
+    color: var(--danger);
+    border-color: var(--danger);
+}
+
+.home-grid > .edit-add-tile {
+    justify-content: space-between;
+    border-style: dashed;
+    background: transparent;
+    background-image: none;
+}
+
+.edit-add-plus {
+    font-family: var(--mono);
+    font-size: 1.5rem;
+    line-height: 1;
+    color: var(--accent);
+}
+
+.shortcut-picker {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: 0.4rem;
+}
+
+.shortcut-option {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.55rem 0.7rem;
+    text-align: left;
+}
+
+.shortcut-option > span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.shortcut-option strong {
+    color: var(--text-h);
+    font-weight: 600;
+}
+
+.shortcut-option .stat-detail {
+    font-size: 0.75rem;
+}
+
+.shortcut-option-icon {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    color: var(--accent);
 }
 
 /* While a scan runs, the readout pulses. */
@@ -998,12 +1107,25 @@ button.active-tab {
     }
 
     .info-tile .tile-hint {
-        display: none;
+        font-size: 0.65rem;
+        line-height: 1.2;
     }
 
     .info-tile .tile-watermark {
         width: 4rem;
         height: 4rem;
+    }
+
+    /* Here the rows have a fixed height, so a tile can measure itself and
+       drop the hint only when it's too short to show it. */
+    .home-grid > .info-tile {
+        container-type: size;
+    }
+
+    @container (max-height: 58px) {
+        .info-tile .tile-hint {
+            display: none;
+        }
     }
 }
 
@@ -1502,6 +1624,71 @@ button.active-tab {
     font-weight: 500;
 }
 
+/* ---------- Saved servers: toolbar and online dots ---------- */
+
+.server-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: -0.25rem;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+}
+
+.server-tool {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.server-tool svg {
+    color: var(--accent);
+}
+
+.server-toolbar-summary {
+    margin-left: auto;
+    font-size: 0.78rem;
+    color: var(--muted);
+}
+
+.server-toolbar-summary strong {
+    color: var(--text-h);
+}
+
+.server-card-text {
+    min-width: 0;
+}
+
+.server-card-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.server-dot {
+    display: inline-block;
+    border-radius: 50%;
+}
+
+.server-dot.success-indicator {
+    box-shadow: 0 0 0 3px var(--success-bg);
+}
+
+.server-dot.failed-indicator {
+    box-shadow: 0 0 0 3px var(--danger-bg);
+}
+
+.server-dot.is-checking {
+    background: var(--warning);
+    animation: tile-pulse 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .server-dot.is-checking { animation: none; }
+}
+
 /* ---------- Edit server ---------- */
 
 .server-edit {
@@ -1711,8 +1898,13 @@ button.active-tab {
     font-size: 0.65rem;
 }
 
+:root {
+    /* The page title (the host rail's h1). Home's tile labels use it too. */
+    --page-title-size: 1.15rem;
+}
+
 .rail-page h1 {
-    font-size: 1.15rem;
+    font-size: var(--page-title-size);
     line-height: 1.1;
     letter-spacing: 0.06em;
 }
@@ -1832,8 +2024,8 @@ button.active-tab {
         gap: 0.5rem;
     }
 
-    .rail-page h1 {
-        font-size: 1.05rem;
+    :root {
+        --page-title-size: 1.05rem;
     }
 
     .rail-ip {
@@ -1887,7 +2079,7 @@ button.active-tab {
     }
 
     .home-grid > * label {
-        font-size: 0.7rem;
+        font-size: var(--page-title-size);
     }
 
     /* Mount screen: tighter text so it fits in the same space. */
@@ -2049,9 +2241,9 @@ button.active-tab {
 .quick-overlay-label label {
     color: var(--accent);
     font-family: var(--mono);
-    font-size: 0.75rem;
+    font-size: var(--page-title-size);
     font-weight: 600;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.06em;
     line-height: 1.2;
     text-transform: uppercase;
 }
@@ -2068,7 +2260,7 @@ button.active-tab {
     }
 
     .quick-overlay-label label {
-        font-size: 0.7rem;
+        font-size: var(--page-title-size);
     }
 }
 

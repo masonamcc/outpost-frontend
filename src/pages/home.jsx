@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useLayoutEffect, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 import Keyboard from 'react-simple-keyboard'
 import 'react-simple-keyboard/build/css/index.css'
@@ -10,6 +10,8 @@ import HelpScreen from "./help-screen.jsx";
 import {docs} from "../docs/index.js";
 import {useNavigate} from "react-router";
 import {listScripts} from "../scripts/saved-scripts.js";
+import {SHORTCUTS, loadTiles, resetTiles, saveTiles, shortcut} from "../scripts/home-shortcuts.js";
+import TileIcon from "../constants/tile-icon.jsx";
 
 // The scope behind the QUICK tile (and its fullscreen view): a plotting grid
 // with an accent-coloured sweep, all in CSS (see .quick-fx in global-styles.css).
@@ -121,42 +123,6 @@ function QuickTile({className, children}) {
     )
 }
 
-// Line icons for the tiles (24×24, stroked). Each is drawn twice: small in
-// the corner, and large and faint behind the tile as its background.
-const TILE_ICONS = {
-    discover: <>
-        <circle cx={'12'} cy={'12'} r={'2'}/>
-        <path d={'M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14'}/>
-    </>,
-    help: <>
-        <circle cx={'12'} cy={'12'} r={'10'}/>
-        <path d={'M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3'}/>
-        <path d={'M12 17h.01'}/>
-    </>,
-    servers: <>
-        <rect x={'3'} y={'4'} width={'18'} height={'7'} rx={'1.5'}/>
-        <rect x={'3'} y={'13'} width={'18'} height={'7'} rx={'1.5'}/>
-        <path d={'M7 7.5h.01M7 16.5h.01'}/>
-    </>,
-    wake: <>
-        <path d={'M12 3v8'}/>
-        <path d={'M6.34 7.34a8 8 0 1 0 11.32 0'}/>
-    </>,
-    scripts: <>
-        <path d={'M4 17l6-5-6-5'}/>
-        <path d={'M12 19h8'}/>
-    </>,
-}
-
-function TileIcon({name, className}) {
-    return (
-        <svg className={className} viewBox={'0 0 24 24'} fill={'none'} stroke={'currentColor'} strokeWidth={'2'}
-             strokeLinecap={'round'} strokeLinejoin={'round'} aria-hidden={'true'}>
-            {TILE_ICONS[name]}
-        </svg>
-    )
-}
-
 // A Home tile: icon and a live number at the top, the name and a one-line
 // hint at the bottom, and the icon again, large and faint, as its background.
 function InfoTile({icon, label, readout, hint, busy, onClick}) {
@@ -176,6 +142,157 @@ function InfoTile({icon, label, readout, hint, busy, onClick}) {
     )
 }
 
+// A tile while customizing Home: what it is, with buttons to move it
+// earlier or later, or take it off Home.
+// Drag it anywhere on the tile except its buttons to move it (see useTileDrag).
+function EditTile({id, first, last, onMove, onRemove, dragging, onDragStart}) {
+    const item = shortcut(id)
+    return (
+        <div className={`home-tile info-tile edit-tile${dragging ? ' is-dragging' : ''}`}
+             data-tile-id={id} onPointerDown={(e) => onDragStart(e, id)}
+             title={'Drag to move'}>
+            <TileIcon name={id} className={'tile-watermark'}/>
+            <span className={'tile-top'}>
+                <TileIcon name={id} className={'tile-icon'}/>
+                <span className={'edit-tile-controls'}>
+                    <button type={'button'} className={'btn-ghost button-small'} disabled={first}
+                            onClick={() => onMove(-1)} aria-label={`Move ${item.label} earlier`}>◀</button>
+                    <button type={'button'} className={'btn-ghost button-small'} disabled={last}
+                            onClick={() => onMove(1)} aria-label={`Move ${item.label} later`}>▶</button>
+                    <button type={'button'} className={'btn-ghost button-small edit-tile-remove'}
+                            onClick={onRemove} aria-label={`Remove ${item.label} from Home`}>✕</button>
+                </span>
+            </span>
+            <span className={'tile-bottom'}>
+                <label>{item.label}</label>
+                <span className={'tile-hint'}>{item.description}</span>
+            </span>
+        </div>
+    )
+}
+
+const FLIP_MS = 160
+
+// Drag-to-reorder for the tiles while customizing, with pointer events so it
+// works with a mouse and on touch screens. The dragged tile follows the
+// pointer; when it's over another tile it takes that tile's place, and the
+// others slide to their new spots (FLIP). The order is saved on release.
+// order(ids) shows a new order; commit(ids) saves it.
+function useTileDrag(gridRef, tiles, order, commit) {
+    const drag = useRef(null) // {id, order, grabX, grabY, tx, ty, x, y, lockUntil}
+    const before = useRef(null) // tile positions before a reorder, for FLIP
+    const [dragId, setDragId] = useState(null)
+
+    const tileEl = (id) => gridRef.current?.querySelector(`[data-tile-id="${id}"]`)
+
+    // Moves the dragged tile so the point where it was grabbed stays under the pointer.
+    function follow() {
+        const d = drag.current
+        const el = d && tileEl(d.id)
+        if (!el) return
+        const rect = el.getBoundingClientRect()
+        d.tx = d.x - d.grabX - (rect.left - d.tx)
+        d.ty = d.y - d.grabY - (rect.top - d.ty)
+        el.style.transform = `translate(${d.tx}px, ${d.ty}px)`
+    }
+
+    function onMove(e) {
+        const d = drag.current
+        if (!d) return
+        d.x = e.clientX
+        d.y = e.clientY
+        follow()
+
+        if (timestamp() < d.lockUntil) return // let the last reorder settle first
+        const over = document.elementsFromPoint(e.clientX, e.clientY)
+            .map(node => node.closest?.('[data-tile-id]'))
+            .find(node => node && node.dataset.tileId !== d.id)
+        if (!over) return
+        const from = d.order.indexOf(d.id)
+        const to = d.order.indexOf(over.dataset.tileId)
+        if (from < 0 || to < 0) return
+
+        before.current = Object.fromEntries(d.order
+            .filter(id => id !== d.id)
+            .map(id => [id, tileEl(id)?.getBoundingClientRect()]))
+        const next = [...d.order]
+        next.splice(from, 1)
+        next.splice(to, 0, d.id)
+        d.order = next
+        d.lockUntil = timestamp() + FLIP_MS
+        order(next)
+    }
+
+    function onEnd() {
+        const d = drag.current
+        if (!d) return
+        window.removeEventListener('pointermove', d.onMove)
+        window.removeEventListener('pointerup', d.onEnd)
+        window.removeEventListener('pointercancel', d.onEnd)
+        const el = tileEl(d.id)
+        if (el) {
+            // Glide into its slot.
+            el.style.transition = `transform ${FLIP_MS}ms ease`
+            el.style.transform = ''
+            el.addEventListener('transitionend', () => { el.style.transition = '' }, {once: true})
+        }
+        commit(d.order)
+        drag.current = null
+        setDragId(null)
+    }
+
+    function start(e, id) {
+        if (e.button !== 0 || e.target.closest('button') || drag.current) return
+        e.preventDefault()
+        const rect = e.currentTarget.getBoundingClientRect()
+        drag.current = {
+            id, order: tiles, tx: 0, ty: 0, x: e.clientX, y: e.clientY, lockUntil: 0,
+            grabX: e.clientX - rect.left, grabY: e.clientY - rect.top, onMove, onEnd,
+        }
+        setDragId(id)
+        window.addEventListener('pointermove', onMove)
+        window.addEventListener('pointerup', onEnd)
+        window.addEventListener('pointercancel', onEnd)
+    }
+
+    // After a reorder: keep the dragged tile under the pointer, and slide the
+    // others from where they were to where they are now.
+    useLayoutEffect(() => {
+        const old = before.current
+        before.current = null
+        if (!old) return
+        follow()
+        for (const [id, rect] of Object.entries(old)) {
+            const el = tileEl(id)
+            if (!el || !rect) continue
+            const now = el.getBoundingClientRect()
+            const dx = rect.left - now.left
+            const dy = rect.top - now.top
+            if (!dx && !dy) continue
+            el.style.transition = 'none'
+            el.style.transform = `translate(${dx}px, ${dy}px)`
+            el.getBoundingClientRect() // apply the starting position before animating
+            el.style.transition = `transform ${FLIP_MS}ms ease`
+            el.style.transform = ''
+            el.addEventListener('transitionend', () => { el.style.transition = '' }, {once: true})
+        }
+    // Only reacts to reorders; follow and tileEl read refs, so stale copies are fine.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [tiles]);
+
+    // Leaving customize mode mid-drag.
+    useEffect(() => () => {
+        const d = drag.current
+        if (!d) return
+        window.removeEventListener('pointermove', d.onMove)
+        window.removeEventListener('pointerup', d.onEnd)
+        window.removeEventListener('pointercancel', d.onEnd)
+        drag.current = null
+    }, []);
+
+    return {dragId, start}
+}
+
 // "just now", "4m ago", "2h ago"
 function timeAgo(time, now) {
     const minutes = Math.floor((now - time) / 60000)
@@ -183,6 +300,9 @@ function timeAgo(time, now) {
     if (minutes < 60) return `${minutes}m ago`
     return `${Math.floor(minutes / 60)}h ago`
 }
+
+// Outside the component: the React compiler doesn't allow Date.now() inside it.
+const timestamp = () => Date.now()
 
 const plural = (n, word) => `${word}${n === 1 ? '' : 's'}`
 
@@ -300,6 +420,33 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
         return () => clearInterval(timer)
     }, []);
 
+    // The tiles on Home: shortcut ids, chosen per user (home-shortcuts.jsx).
+    // Shortcuts the user's groups don't include are left out.
+    const [tileIds, setTileIds] = useState(() => loadTiles(user))
+    const tiles = tileIds.filter(id => shortcut(id)?.allowed(user))
+    const [customizing, setCustomizing] = useState(false)
+    const [picking, setPicking] = useState(false)
+    const addable = SHORTCUTS.filter(s => s.allowed(user) && !tiles.includes(s.id))
+
+    const updateTiles = (next) => {
+        setTileIds(next)
+        saveTiles(user, next)
+    }
+    const moveTile = (index, step) => {
+        const next = [...tiles]
+        const [item] = next.splice(index, 1)
+        next.splice(index + step, 0, item)
+        updateTiles(next)
+    }
+    const removeTile = (id) => updateTiles(tiles.filter(t => t !== id))
+
+    const gridRef = useRef(null)
+    const tileDrag = useTileDrag(gridRef, tiles, setTileIds, (next) => saveTiles(user, next))
+    const addTile = (id) => {
+        updateTiles([...tiles, id])
+        setPicking(false)
+    }
+
     const saved = (components || []).filter(c => c.ipAddress)
     const wakeable = saved.filter(c => c.macAddress)
 
@@ -310,6 +457,36 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
             : scan?.scannedAt
                 ? `Last scan ${timeAgo(scan.scannedAt, now)}`
                 : 'Scan your network'
+
+    // The live number and hint on each kind of tile.
+    function tileInfo(id) {
+        switch (id) {
+            case 'discover':
+                return {busy: scanning, hint: discoverHint,
+                    readout: scanning ? '…' : scan?.devices && !scan.error ? scan.devices.length : null}
+            case 'servers':
+            case 'savedServers':
+                return {readout: saved.length,
+                    hint: saved.length ? plural(saved.length, 'saved device') : 'None saved yet'}
+            case 'wake':
+                return {readout: wakeable.length,
+                    hint: wakeable.length ? `${plural(wakeable.length, 'device')} with a MAC` : 'No MAC addresses yet'}
+            case 'scripts':
+                return {readout: scriptCount,
+                    hint: scriptCount === null ? 'Saved scripts' : scriptCount ? plural(scriptCount, 'saved script') : 'Write your first'}
+            case 'help':
+                return {readout: docs.length, hint: 'Setup guides'}
+            default:
+                return {hint: shortcut(id).description}
+        }
+    }
+
+    function openTile(id) {
+        const item = shortcut(id)
+        if (item.to) navigate(item.to)
+        else if (item.screen === 'discover') beginDiscover()
+        else if (item.screen === 'help') beginHelp()
+    }
 
     // Screen names, e.g. ['home', 'discover']. The last one is the current screen.
     const [breadcrumb, setBreadcrumb] = useState(['home'])
@@ -328,7 +505,7 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
             const output = await handleTerminalOutput(response)
             const result = processDiscoverResult(output)
             if (!result.error && !result.subnet) result.error = 'Scan failed. See the terminal for details.'
-            setScan({...result, scannedAt: Date.now()})
+            setScan({...result, scannedAt: timestamp()})
         } catch (err) {
             console.error(err)
             setScan(prev => ({...prev, devices: prev?.devices || [], error: 'Scan failed. Is the Outpost backend running?'}))
@@ -373,35 +550,74 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
                             <span key={index} className={index === breadcrumb.length - 1 ? 'current' : ''}>{crumb}</span>
                         ))}
                     </p>
+                    {screen === 'home' &&
+                        <div className={'breadcrumb-tools'}>
+                            {customizing
+                                ? <>
+                                    <button className={'button-small btn-ghost'}
+                                            onClick={() => setTileIds(resetTiles(user))}>Reset</button>
+                                    <button className={'button-small btn-primary'}
+                                            onClick={() => { setCustomizing(false); setPicking(false) }}>Done</button>
+                                  </>
+                                : <button className={'button-small'} onClick={() => setCustomizing(true)}>Customize</button>}
+                        </div>}
                 </div>
 
-                {screen === 'home' &&
-                    <div className={'grid fullwidth has-6-col gap-half home-grid fade-in'}>
-                        {can(user, 'discover') &&
-                            <InfoTile icon={'discover'} label={'Discover'} onClick={beginDiscover}
-                                      busy={scanning}
-                                      readout={scanning ? '…' : scan?.devices && !scan.error ? scan.devices.length : null}
-                                      hint={discoverHint}/>}
-                        <QuickTile className={'home-tile'}>
-                            <label>
-                                QUICK
-                            </label>
-                        </QuickTile>
-                        {can(user, 'servers', 'ssh') &&
-                            <InfoTile icon={'servers'} label={'Servers'} onClick={() => navigate('/servers?view=servers')}
-                                      readout={saved.length}
-                                      hint={saved.length ? `${plural(saved.length, 'saved device')}` : 'None saved yet'}/>}
-                        {can(user, 'wake', 'wol') &&
-                            <InfoTile icon={'wake'} label={'Wake'} onClick={() => navigate('/servers?view=wake')}
-                                      readout={wakeable.length}
-                                      hint={wakeable.length ? `${plural(wakeable.length, 'device')} with a MAC` : 'No MAC addresses yet'}/>}
-                        {canSeeScripts &&
-                            <InfoTile icon={'scripts'} label={'Scripts'} onClick={() => navigate('/scripts')}
-                                      readout={scriptCount}
-                                      hint={scriptCount === null ? 'Saved scripts' : scriptCount ? `${plural(scriptCount, 'saved script')}` : 'Write your first'}/>}
-                        <InfoTile icon={'help'} label={'Help'} onClick={beginHelp}
-                                  readout={docs.length}
-                                  hint={'Setup guides'}/>
+                {screen === 'home' && !customizing &&
+                    <div className={'grid fullwidth has-3-col gap-half home-grid fade-in'}>
+                        {tiles.map(id => id === 'quick'
+                            ? <QuickTile key={id} className={'home-tile'}>
+                                <label>QUICK</label>
+                              </QuickTile>
+                            : <InfoTile key={id} icon={id} label={shortcut(id).label}
+                                        onClick={() => openTile(id)} {...tileInfo(id)}/>)}
+                        {tiles.length === 0 &&
+                            <button className={'discover-tile info-tile edit-add-tile'} onClick={() => setCustomizing(true)}>
+                                <span className={'edit-add-plus'} aria-hidden={'true'}>+</span>
+                                <span className={'tile-bottom'}><label>Add shortcuts</label></span>
+                            </button>}
+                    </div>
+                }
+
+                {screen === 'home' && customizing &&
+                    <div ref={gridRef}
+                         className={`grid fullwidth has-3-col gap-half home-grid fade-in is-customizing${tileDrag.dragId ? ' is-dragging' : ''}`}>
+                        {tiles.map((id, index) => (
+                            <EditTile key={id} id={id} first={index === 0} last={index === tiles.length - 1}
+                                      onMove={(step) => moveTile(index, step)} onRemove={() => removeTile(id)}
+                                      dragging={tileDrag.dragId === id} onDragStart={tileDrag.start}/>
+                        ))}
+                        {addable.length > 0 &&
+                            <button className={'discover-tile info-tile edit-add-tile'} onClick={() => setPicking(true)}>
+                                <span className={'edit-add-plus'} aria-hidden={'true'}>+</span>
+                                <span className={'tile-bottom'}>
+                                    <label>Add</label>
+                                    <span className={'tile-hint'}>{addable.length} more available</span>
+                                </span>
+                            </button>}
+                    </div>
+                }
+
+                {picking &&
+                    <div className={'modal'} onClick={() => setPicking(false)}>
+                        <div className={'modal-content flex-column gap-1'} onClick={(e) => e.stopPropagation()}>
+                            <div className={'flex space-between'} style={{alignItems: 'center'}}>
+                                <h3>Add a shortcut</h3>
+                                <button className={'btn-ghost button-small'} onClick={() => setPicking(false)}
+                                        aria-label={'Close'}>✕</button>
+                            </div>
+                            <div className={'shortcut-picker'}>
+                                {addable.map(item => (
+                                    <button key={item.id} className={'shortcut-option'} onClick={() => addTile(item.id)}>
+                                        <TileIcon name={item.id} className={'shortcut-option-icon'}/>
+                                        <span>
+                                            <strong>{item.label}</strong>
+                                            <span className={'stat-detail'}>{item.description}</span>
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
                     </div>
                 }
 
