@@ -35,7 +35,7 @@ sudo apt install openssh-client sshpass
 ## Add and test the server
 
 1. Go to **Servers → servers** and add the machine by its IP, or save it from **Discover** on the Home page.
-2. Press **Edit** on the machine, then **SSH**.
+2. Press **SSH** on the machine's card.
 3. Enter its username and password and press **Open session**.
 4. The terminal opens with a live shell on that machine, in its own tab. Close the tab, or type `exit`, to end the session.
 

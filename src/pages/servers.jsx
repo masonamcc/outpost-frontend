@@ -11,6 +11,7 @@ import Keyboard from 'react-simple-keyboard'
 import {processPingResults} from "../scripts/processors/pingResultProcessor.js";
 import {save} from "../scripts/database-scripts.js";
 import {can, hasAllServers} from "../scripts/access.js";
+import TileIcon from "../constants/tile-icon.jsx";
 
 function PingStatus({waiting, pingStatus}) {
     if (waiting) {
@@ -47,6 +48,15 @@ function CategoryOptions({current}) {
         <option value={''}>No category</option>
         {[...CATEGORIES, ...extra].map(c => <option key={c}>{c}</option>)}
     </>
+}
+
+function PingIcon() {
+    return (
+        <svg width={'14'} height={'14'} viewBox={'0 0 24 24'} fill={'none'} stroke={'currentColor'}
+             strokeWidth={'2'} strokeLinecap={'round'} strokeLinejoin={'round'} aria-hidden={'true'}>
+            <path d={'M3 12h4l3-8 4 16 3-8h4'}/>
+        </svg>
+    )
 }
 
 // Online dot for a saved server. status: 'online' | 'offline' | 'checking' | undefined (not checked).
@@ -94,8 +104,9 @@ function timeAgo(time) {
 // The SSH username last used for a server, remembered in this browser.
 const SSH_USER_KEY = (ip) => `outpost-ssh-user:${ip}`
 
-// The Saved servers view: the list, adding, and editing a server (rename,
-// category, ping, remove, and opening a live SSH session in the terminal).
+// The Saved servers view: the list, adding, and editing a server. Each card
+// pings its server and opens a live SSH session in the terminal; Edit renames,
+// sets the category and removes.
 function SavedServers({user, components, setComponents, handleTerminalOutput, appendTerminal, openShell}) {
 
     // "Manage servers" covers editing, removing and ping; "SSH to servers" sessions.
@@ -127,7 +138,8 @@ function SavedServers({user, components, setComponents, handleTerminalOutput, ap
     // Modal: 'ssh' | 'remove' | null
     const [modal, setModal] = useState(null)
 
-    // SSH login
+    // SSH login, for the server whose card was used
+    const [sshTarget, setSshTarget] = useState(null)
     const [sshUser, setSshUser] = useState('')
     const [sshPassword, setSshPassword] = useState('')
 
@@ -269,8 +281,20 @@ function SavedServers({user, components, setComponents, handleTerminalOutput, ap
 
     const onlineCount = (components || []).filter(c => statuses[c.ipAddress] === 'online').length
 
-    const openSshLogin = function () {
-        setSshUser(localStorage.getItem(SSH_USER_KEY(editing.ipAddress)) || sshUser)
+    // Ping from a server's card: fills in its dot, and a one-line result goes
+    // to the terminal.
+    const pingOne = async function (component) {
+        const ip = component.ipAddress
+        if (!ip || statuses[ip] === 'checking') return
+        setStatus(ip, 'checking')
+        const online = await pingQuietly(ip)
+        setStatus(ip, online === null ? undefined : online ? 'online' : 'offline')
+        appendTerminal?.(`Ping ${component.name} (${ip}): ${online === null ? "couldn't ping" : online ? 'online' : 'offline'}`)
+    }
+
+    const openSshLogin = function (component) {
+        setSshTarget(component)
+        setSshUser(localStorage.getItem(SSH_USER_KEY(component.ipAddress)) || sshUser)
         setSshPassword('')
         setModal('ssh')
     }
@@ -279,9 +303,9 @@ function SavedServers({user, components, setComponents, handleTerminalOutput, ap
     // session once and isn't kept here.
     const startSsh = function (e) {
         e.preventDefault()
-        if (!sshUser.trim()) return
-        localStorage.setItem(SSH_USER_KEY(editing.ipAddress), sshUser.trim())
-        openShell(editing.name, {user: sshUser.trim(), password: sshPassword, ipAddress: editing.ipAddress})
+        if (!sshUser.trim() || !sshTarget) return
+        localStorage.setItem(SSH_USER_KEY(sshTarget.ipAddress), sshUser.trim())
+        openShell(sshTarget.name, {user: sshUser.trim(), password: sshPassword, ipAddress: sshTarget.ipAddress})
         setSshPassword('')
         setModal(null)
     }
@@ -305,10 +329,7 @@ function SavedServers({user, components, setComponents, handleTerminalOutput, ap
             {screen === 'overview' && canManage && components?.length > 0 &&
                 <div className={'server-toolbar'} role={'toolbar'} aria-label={'Server tools'}>
                     <button className={'button-small server-tool'} onClick={pingAll} disabled={pingingAll}>
-                        <svg width={'14'} height={'14'} viewBox={'0 0 24 24'} fill={'none'} stroke={'currentColor'}
-                             strokeWidth={'2'} strokeLinecap={'round'} strokeLinejoin={'round'} aria-hidden={'true'}>
-                            <path d={'M3 12h4l3-8 4 16 3-8h4'}/>
-                        </svg>
+                        <PingIcon/>
                         {pingingAll ? 'Pinging…' : 'Ping All'}
                     </button>
                     {checkedAt && !pingingAll &&
@@ -323,7 +344,7 @@ function SavedServers({user, components, setComponents, handleTerminalOutput, ap
                     (components?.length ?
                         <div className={'grid has-4-col gap-half fade-in'}>
                             {components.map((component, index) => (
-                                <div className={'list-item flex space-between'} key={component.id ?? index}>
+                                <div className={'list-item server-card'} key={component.id ?? index}>
                                     <div className={'server-card-text'}>
                                         <p className={'list-item-title server-card-title'}>
                                             <OnlineDot status={statuses[component.ipAddress]}/>
@@ -333,11 +354,27 @@ function SavedServers({user, components, setComponents, handleTerminalOutput, ap
                                             {component.ipAddress}{component.category ? ` · ${component.category}` : ''}
                                         </p>
                                     </div>
-                                    <button className={'button-small'}
-                                            onClick={() => openEditor(component)}
-                                    >
-                                        Edit
-                                    </button>
+                                    <div className={'server-card-actions'}>
+                                        {canManage &&
+                                            <button className={'button-small server-tool'}
+                                                    disabled={statuses[component.ipAddress] === 'checking'}
+                                                    title={`Ping ${component.name}`}
+                                                    onClick={() => pingOne(component)}>
+                                                <PingIcon/>
+                                                {statuses[component.ipAddress] === 'checking' ? 'Pinging…' : 'Ping'}
+                                            </button>}
+                                        {canSsh &&
+                                            <button className={'button-small server-tool'}
+                                                    title={`Open an SSH session to ${component.name}`}
+                                                    onClick={() => openSshLogin(component)}>
+                                                <span className={'server-tool-glyph mono'} aria-hidden={'true'}>{'>_'}</span>
+                                                SSH
+                                            </button>}
+                                        <button className={'button-small server-card-edit'}
+                                                onClick={() => openEditor(component)}>
+                                            Edit
+                                        </button>
+                                    </div>
                                 </div>
                             ))}
                         </div>
@@ -411,7 +448,10 @@ function SavedServers({user, components, setComponents, handleTerminalOutput, ap
                                 </p>
                             </div>
                             {editing.category && <span className={'discover-tag'}>{editing.category}</span>}
-                            <PingStatus waiting={waiting} pingStatus={pingStatus}/>
+                            <span className={'server-edit-status'}>
+                                <OnlineDot status={statuses[editing.ipAddress]}/>
+                                {STATUS_TEXT[statuses[editing.ipAddress]] || 'Not checked yet'}
+                            </span>
                         </div>
 
                         <div className={'server-edit-body'}>
@@ -452,28 +492,6 @@ function SavedServers({user, components, setComponents, handleTerminalOutput, ap
 
                             <div className={'server-edit-actions'}>
                                 <p className={'server-edit-section'}>Actions</p>
-                                {canSsh &&
-                                    <button className={'server-action'} onClick={openSshLogin}>
-                                        <span className={'server-action-icon mono'} aria-hidden={'true'}>{'>_'}</span>
-                                        <span>
-                                            <strong>SSH</strong>
-                                            <span className={'stat-detail'}>Open a shell in the terminal</span>
-                                        </span>
-                                    </button>}
-                                {canManage &&
-                                    <button className={'server-action'} disabled={waiting}
-                                            onClick={() => callPingServer(editing.ipAddress)}>
-                                        <span className={'server-action-icon'} aria-hidden={'true'}>
-                                            <svg width={'16'} height={'16'} viewBox={'0 0 24 24'} fill={'none'} stroke={'currentColor'}
-                                                 strokeWidth={'2'} strokeLinecap={'round'} strokeLinejoin={'round'}>
-                                                <path d={'M3 12h4l3-8 4 16 3-8h4'}/>
-                                            </svg>
-                                        </span>
-                                        <span>
-                                            <strong>{waiting ? 'Pinging…' : 'Ping'}</strong>
-                                            <span className={'stat-detail'}>Check that it answers</span>
-                                        </span>
-                                    </button>}
                                 {canManage &&
                                     <button className={'server-action is-danger'} onClick={() => setModal('remove')}>
                                         <span className={'server-action-icon'} aria-hidden={'true'}>
@@ -487,26 +505,26 @@ function SavedServers({user, components, setComponents, handleTerminalOutput, ap
                                             <span className={'stat-detail'}>Take it off the saved list</span>
                                         </span>
                                     </button>}
-                                {!canSsh && !canManage &&
-                                    <p className={'stat-detail'}>Your account can't change or connect to this server.</p>}
+                                {!canManage &&
+                                    <p className={'stat-detail'}>Your account can't change this server.</p>}
                             </div>
                         </div>
                     </div>
                 }
             </div>
 
-            {modal === 'ssh' && editing &&
+            {modal === 'ssh' && sshTarget &&
                 <div className="modal" onClick={() => setModal(null)}>
                     <form className="modal-content flex-column gap-1" onClick={(e) => e.stopPropagation()}
                           onSubmit={startSsh}>
                         <div className={'flex space-between'} style={{alignItems: 'center'}}>
-                            <h3>SSH to {editing.name}</h3>
+                            <h3>SSH to {sshTarget.name}</h3>
                             <button type={'button'} className={'btn-ghost button-small'}
                                 onClick={() => setModal(null)}
                             >✕</button>
                         </div>
                         <p className={'stat-detail'}>
-                            Opens a live session to <span className={'mono'}>{editing.ipAddress}</span> in the terminal.
+                            Opens a live session to <span className={'mono'}>{sshTarget.ipAddress}</span> in the terminal.
                             The password is used to log in and isn't saved.
                         </p>
                         <div className={'flex gap-half'}>
@@ -560,28 +578,19 @@ function SavedServers({user, components, setComponents, handleTerminalOutput, ap
 }
 // ---------- page ----------
 
-function TileIcon({children}) {
-    return (
-        <svg className={'tile-icon'} width={'22'} height={'22'} viewBox={'0 0 24 24'} fill={'none'}
-             stroke={'currentColor'} strokeWidth={'2'} strokeLinecap={'round'} strokeLinejoin={'round'} aria-hidden={'true'}>
-            {children}
-        </svg>
-    )
-}
-
 // The views behind the tiles (keep SERVER_FEATURES in access.js in step). `features`: any one of them opens it; `admin`: admins only.
-// Tiles the user can't open aren't shown at all.
+// Tiles the user can't open aren't shown at all. `icon` names a TileIcon; `hint` is the line under the label.
 const VIEWS = [
-    {key: 'servers', label: 'servers', features: ['servers', 'ssh'],
-        icon: <><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></>},
-    {key: 'files', label: 'File explorer', features: ['files'],
-        icon: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>},
-    {key: 'wake', label: 'Wake', features: ['wake', 'wol'],
-        icon: <><path d="M12 3v8"/><path d="M6.34 7.34a8 8 0 1 0 11.32 0"/></>},
-    {key: 'mount', label: 'Mount NAS', features: ['mount'],
-        icon: <><path d="M4 6h16v5H4zM4 13h16v5H4z"/><path d="M8 8.5h.01M8 15.5h.01M12 18v3M9 21h6"/></>},
-    {key: 'access', label: 'Server access', admin: true,
-        icon: <><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></>},
+    {key: 'servers', label: 'servers', features: ['servers', 'ssh'], icon: 'servers',
+        hint: 'Ping, SSH into and edit your saved machines'},
+    {key: 'files', label: 'File explorer', features: ['files'], icon: 'files',
+        hint: 'Browse, upload and move files over SSH'},
+    {key: 'wake', label: 'Wake', features: ['wake', 'wol'], icon: 'wake',
+        hint: 'Power machines on with Wake-on-LAN'},
+    {key: 'mount', label: 'Mount NAS', features: ['mount'], icon: 'mount',
+        hint: 'Connect a network share to this host'},
+    {key: 'access', label: 'Server access', admin: true, icon: 'access',
+        hint: 'Choose which groups can use each server'},
 ]
 
 const allowed = (user, view) => view.admin ? !!user?.isAdmin : can(user, ...view.features)
@@ -610,9 +619,17 @@ function Servers({user, hostIp, components, setComponents, handleTerminalOutput,
                 {!view &&
                     <div className={'grid fullwidth has-4-col gap-half home-grid fade-in'}>
                         {VIEWS.filter(v => allowed(user, v)).map(v => (
-                            <button key={v.key} className={'discover-tile'} onClick={() => open(v.key)}>
-                                <TileIcon>{v.icon}</TileIcon>
-                                <label>{v.label}</label>
+                            <button key={v.key} className={'discover-tile info-tile'} onClick={() => open(v.key)}>
+                                <TileIcon name={v.icon} className={'tile-watermark'}/>
+                                <span className={'tile-top'}>
+                                    <TileIcon name={v.icon} className={'tile-icon'}/>
+                                    {v.key === 'servers' && components?.length > 0 &&
+                                        <span className={'tile-readout'}>{components.length}</span>}
+                                </span>
+                                <span className={'tile-bottom'}>
+                                    <label>{v.label}</label>
+                                    <span className={'tile-hint'}>{v.hint}</span>
+                                </span>
                             </button>
                         ))}
                     </div>}

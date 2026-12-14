@@ -509,8 +509,69 @@ export function ServerAccessPanel({refreshUser}) {
                 Pick which saved servers each group can use. People in more than one group can use every server
                 their groups allow. Groups and their members are managed in Settings.
             </p>
+            <NewGroupTool onCreated={reload}/>
             <ServerAccess servers={groupData.servers || []} groups={groupData.groups}
                           onChanged={async () => { await reload(); await refreshUser?.() }}/>
+        </div>
+    )
+}
+
+// "New group" on the Server access view. The group starts with no servers
+// and no features: tick its servers in the table, and its features and
+// members in Settings.
+function NewGroupTool({onCreated}) {
+    const [adding, setAdding] = useState(false)
+    const [name, setName] = useState('')
+    const [busy, setBusy] = useState(false)
+    const [error, setError] = useState('')
+
+    function close() {
+        setAdding(false)
+        setName('')
+        setError('')
+    }
+
+    async function create(e) {
+        e.preventDefault()
+        if (!name.trim() || busy) return
+        setBusy(true)
+        setError('')
+        try {
+            await createGroup({name: name.trim(), permissions: [], servers: []})
+            await onCreated()
+            close()
+        } catch (err) {
+            setError(err.message)
+        }
+        setBusy(false)
+    }
+
+    return (
+        <div className={'flex-column gap-half'}>
+            <div className={'server-toolbar'} role={'toolbar'} aria-label={'Group tools'}>
+                {adding
+                    ? <form className={'flex gap-half fade-in new-group-form'} onSubmit={create}>
+                        <input value={name} autoFocus maxLength={40} placeholder={'Group name, e.g. Family'}
+                               disabled={busy}
+                               onChange={(e) => setName(e.target.value)}
+                               onKeyDown={(e) => { if (e.key === 'Escape') close() }}/>
+                        <button type={'button'} className={'button-small'} onClick={close} disabled={busy}>Cancel</button>
+                        <button type={'submit'} className={'button-small btn-primary'} disabled={!name.trim() || busy}>
+                            {busy ? 'Adding…' : 'Add group'}
+                        </button>
+                      </form>
+                    : <button className={'button-small server-tool'} onClick={() => setAdding(true)}>
+                        <svg width={'14'} height={'14'} viewBox={'0 0 24 24'} fill={'none'} stroke={'currentColor'}
+                             strokeWidth={'2'} strokeLinecap={'round'} strokeLinejoin={'round'} aria-hidden={'true'}>
+                            <path d={'M12 5v14M5 12h14'}/>
+                        </svg>
+                        New Group
+                      </button>}
+                <span className={'server-toolbar-summary'}>
+                    {adding ? 'Starts with no servers; tick them below.' : 'Features and members are set in Settings.'}
+                </span>
+            </div>
+            {error && <p className={'auth-error'}>{error}</p>}
         </div>
     )
 }

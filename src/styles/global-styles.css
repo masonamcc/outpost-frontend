@@ -1657,8 +1657,59 @@ button.active-tab {
     color: var(--text-h);
 }
 
+.server-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+}
+
 .server-card-text {
     min-width: 0;
+}
+
+.server-card-text p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Ping and SSH on the left of the card, Edit on the right. */
+.server-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.server-card-edit {
+    margin-left: auto;
+}
+
+.server-tool-glyph {
+    color: var(--accent);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.server-edit-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+}
+
+/* New Group on the Server access view */
+.new-group-form {
+    flex: 1;
+    align-items: center;
+    min-width: 0;
+}
+
+.new-group-form input {
+    flex: 1;
+    min-width: 8rem;
 }
 
 .server-card-title {
