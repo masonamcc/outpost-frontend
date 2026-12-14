@@ -21,6 +21,8 @@ export const THEMES = [
         description: 'Warm and editorial: serif headings, ink and terracotta.', swatch: ['#f6f1e7', '#1f1a14', '#c1502e']},
     {key: 'cozy', label: 'Cozy', base: 'plain', tone: 'dark',
         description: 'Dark pastels, big round corners, pill buttons.', swatch: ['#1e1e2e', '#2e2e42', '#cba6f7']},
+    {key: 'minimal', label: 'Minimal', base: 'plain', tone: 'light',
+        description: 'Plain and sleek: white, hairlines, black accent.', swatch: ['#fafafa', '#ffffff', '#0a0a0a']},
     {key: 'phosphor', label: 'Phosphor', base: 'tactical', tone: 'dark',
         description: 'Green-screen terminal: all mono, scanlines.', swatch: ['#050805', '#0c170f', '#39ff6a']},
 ]
