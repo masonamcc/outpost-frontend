@@ -1,4 +1,14 @@
-node_modules
+# Both images build from the repo root, so this covers every app.
 .git
-.env
-dist
+**/.idea
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/*.log
+**/build.cjs
+**/build.cjs.js
+**/build-prod.cjs.js
+# Local accounts, session key and database; private deploy scripts
+apps/server/data
+apps/server/deploy

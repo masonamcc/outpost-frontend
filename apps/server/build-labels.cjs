@@ -6,7 +6,7 @@
 //   const { labelArgs } = require('./build-labels.cjs')
 //   execFileSync('docker', ['buildx', 'build', ...labelArgs(), ...], { stdio: 'inherit' })
 //
-// The same file is in outpost-frontend and outpost-backend; keep them in sync.
+// The same file is in apps/web and apps/server; keep them in sync.
 
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');

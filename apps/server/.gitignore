@@ -1,0 +1,11 @@
+node_modules/
+
+# Docker push scripts (private, push to Docker Hub)
+build.cjs
+build-prod.cjs.js
+
+# Local dev data: accounts, session key, setup code, database
+data/
+
+# Private developer tool: NPE install/update for your own server
+deploy/npe-install.sh
