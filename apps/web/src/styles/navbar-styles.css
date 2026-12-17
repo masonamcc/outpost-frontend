@@ -63,6 +63,11 @@
     transition: color 0.12s, box-shadow 0.12s;
 }
 
+/* Shown only by themes with a sidebar (theme-studio.css). */
+.nav-link-icon {
+    display: none;
+}
+
 .nav-link:hover {
     color: var(--text-h);
     box-shadow: inset 0 -2px 0 var(--border-strong);

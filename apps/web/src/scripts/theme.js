@@ -10,7 +10,12 @@
 
 const THEME_KEY = 'carrier-theme'
 
+// The first one is the default.
 export const THEMES = [
+    {key: 'studio', label: 'Studio', base: 'plain', tone: 'dark',
+        description: 'Modern dashboard: sidebar, KPI header, Geist, blue glow.', swatch: ['#09090b', '#17171b', '#5cbeff']},
+    {key: 'studio-light', label: 'Studio Light', base: 'plain', tone: 'light',
+        description: 'Studio in daylight: white cards, soft shadows, blue.', swatch: ['#f6f6f8', '#ffffff', '#5cbeff']},
     {key: 'tactical', label: 'Tactical', base: 'tactical', tone: 'dark',
         description: 'Mono caps labels, sharp corners, plotting grid.', swatch: ['#0d0f0e', '#131614', '#5cbeff']},
     {key: 'professional', label: 'Professional', base: 'plain', tone: 'dark',

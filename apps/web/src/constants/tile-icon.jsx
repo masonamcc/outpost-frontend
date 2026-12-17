@@ -1,6 +1,10 @@
 // Line icons (24×24, stroked). Each tile draws its icon twice: small in the
 // corner, and large and faint behind the tile as its background.
 const TILE_ICONS = {
+    home: <>
+        <path d={'M3 10.5L12 3l9 7.5'}/>
+        <path d={'M5 9v11h5v-6h4v6h5V9'}/>
+    </>,
     quick: <path d={'M13 2L4 14h7l-1 8 9-12h-7z'}/>,
     discover: <>
         <circle cx={'12'} cy={'12'} r={'2'}/>

@@ -2,6 +2,7 @@ import {useEffect, useState} from "react";
 import {NavLink} from "react-router";
 import '../styles/navbar-styles.css'
 import Logo from "./logo.jsx";
+import TileIcon from "./tile-icon.jsx";
 import UpdateNotice, {REFRESH_EVENT} from "./update-notice.jsx";
 import {can, canSeeServers} from "../scripts/access.js";
 import {apiFetch} from "../scripts/api.js";
@@ -12,11 +13,12 @@ const BUILT = new Date(import.meta.env.VITE_CARRIER_BUILT).toLocaleString(undefi
 })
 
 // `features`: shown only to users with one of them; `show`: a check of its own.
+// `icon` is a TileIcon name. Only themes with a sidebar (Studio) show it.
 const LINKS = [
-    {to: '/', label: 'Home', end: true},
-    {to: '/settings', label: 'Settings'},
-    {to: '/servers', label: 'Servers', show: canSeeServers},
-    {to: '/scripts', label: 'Scripts', features: ['scripts', 'scriptsEdit']},
+    {to: '/', label: 'Home', icon: 'home', end: true},
+    {to: '/servers', label: 'Servers', icon: 'servers', show: canSeeServers},
+    {to: '/scripts', label: 'Scripts', icon: 'scripts', features: ['scripts', 'scriptsEdit']},
+    {to: '/settings', label: 'Settings', icon: 'settings'},
 ]
 
 const HM = {hour: '2-digit', minute: '2-digit'}
@@ -131,7 +133,10 @@ function Navbar({user, onSignOut, onRefresh, refreshing}) {
                             to={link.to}
                             end={link.end}
                             className={({isActive}) => 'nav-link' + (isActive ? ' active' : '')}
-                        >{link.label}</NavLink>
+                        >
+                            <TileIcon name={link.icon} className={'nav-link-icon'}/>
+                            <span>{link.label}</span>
+                        </NavLink>
                     ))}
                 </nav>
 

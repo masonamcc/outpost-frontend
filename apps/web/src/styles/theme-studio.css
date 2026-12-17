@@ -1,0 +1,924 @@
+/* ==========================================================================
+   Studio themes: <html data-theme="studio"> and "studio-light"
+   (scripts/theme.js). Both match [data-theme^='studio'].
+
+   A modern product dashboard: Geist type, layered neutral surfaces lit by a
+   hairline highlight along their top edge, translucent borders, one blue
+   accent, a faint aurora behind the page, live dots that pulse.
+
+   It changes the layout too, on normal-height windows only (the 1200x400
+   rack screen keeps its own compact layout):
+   - 901px and wider: the navbar becomes a sidebar on the left, with the
+     links (with icons) on top and the clock, actions and account at the
+     bottom.
+   - 721px and wider: the host rail becomes a header over the page: page
+     title and host on one line, the stats as a row of cards under it.
+
+   theme-plain.css has already removed the tactical decorations; this file
+   sets the palette, the shapes and the layout.
+   ========================================================================== */
+
+:root[data-theme^='studio'] {
+    --radius: 14px;
+    --radius-sm: 9px;
+
+    --sans: 'Geist Variable', 'Inter', 'Segoe UI Variable Text', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --mono: 'Geist Mono Variable', 'JetBrains Mono', 'Cascadia Mono', ui-monospace, Consolas, monospace;
+
+    --sidebar-width: 15rem;
+}
+
+:root[data-theme='studio'] {
+    --bg: #09090b;
+    --surface: #111114;
+    --surface-2: #17171b;
+    --surface-hover: #1e1e23;
+    --border: rgba(255, 255, 255, 0.07);
+    --border-strong: rgba(255, 255, 255, 0.12);
+
+    --text: #a1a1aa;
+    --text-h: #f4f4f5;
+    --muted: #71717a;
+
+    --accent-rgb: 92, 190, 255;
+    --accent-hover: #8fd3ff;
+    --accent-bg: rgba(var(--accent-rgb), 0.12);
+    --accent-border: rgba(var(--accent-rgb), 0.4);
+    --success-rgb: 52, 211, 153;
+    --success: rgb(var(--success-rgb));
+    --success-bg: rgba(var(--success-rgb), 0.1);
+    --warning-rgb: 251, 191, 36;
+    --warning: rgb(var(--warning-rgb));
+    --warning-bg: rgba(var(--warning-rgb), 0.1);
+    --danger-rgb: 248, 92, 99;
+    --danger: rgb(var(--danger-rgb));
+    --danger-bg: rgba(var(--danger-rgb), 0.1);
+
+    --highlight: rgba(255, 255, 255, 0.05);
+    --shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 24px 64px -16px rgba(0, 0, 0, 0.8);
+    --card-shadow: inset 0 1px 0 var(--highlight), 0 1px 2px rgba(0, 0, 0, 0.4);
+    --lift-shadow: inset 0 1px 0 var(--highlight), 0 12px 32px -12px rgba(0, 0, 0, 0.75);
+    --glass: rgba(9, 9, 11, 0.72);
+    --sidebar-bg: rgba(12, 12, 15, 0.82);
+    --well: #0b0b0e;
+    --aurora-a: rgba(var(--accent-rgb), 0.13);
+    --aurora-b: rgba(56, 189, 248, 0.06);
+    --dot-grid: rgba(255, 255, 255, 0.045);
+}
+
+:root[data-theme='studio-light'] {
+    --bg: #f6f6f8;
+    --surface: #ffffff;
+    --surface-2: #f4f4f6;
+    --surface-hover: #ececf0;
+    --border: rgba(10, 10, 20, 0.08);
+    --border-strong: rgba(10, 10, 20, 0.14);
+
+    --text: #52525b;
+    --text-h: #09090b;
+    --muted: #85858f;
+
+    --accent-rgb: 92, 190, 255;
+    --accent-hover: #8fd3ff;
+    --accent-bg: rgba(var(--accent-rgb), 0.08);
+    --accent-border: rgba(var(--accent-rgb), 0.32);
+    --success-rgb: 5, 150, 105;
+    --success: rgb(var(--success-rgb));
+    --success-bg: rgba(var(--success-rgb), 0.08);
+    --warning-rgb: 202, 128, 4;
+    --warning: rgb(var(--warning-rgb));
+    --warning-bg: rgba(var(--warning-rgb), 0.1);
+    --danger-rgb: 220, 38, 38;
+    --danger: rgb(var(--danger-rgb));
+    --danger-bg: rgba(var(--danger-rgb), 0.07);
+
+    --highlight: rgba(255, 255, 255, 0.9);
+    --shadow: 0 0 0 1px rgba(10, 10, 20, 0.06), 0 24px 56px -16px rgba(10, 10, 20, 0.22);
+    --card-shadow: 0 1px 2px rgba(10, 10, 20, 0.05), 0 1px 1px rgba(10, 10, 20, 0.03);
+    --lift-shadow: 0 2px 4px rgba(10, 10, 20, 0.04), 0 14px 32px -14px rgba(10, 10, 20, 0.2);
+    --glass: rgba(255, 255, 255, 0.72);
+    --sidebar-bg: rgba(251, 251, 252, 0.85);
+    --well: #fafafb;
+    --aurora-a: rgba(var(--accent-rgb), 0.09);
+    --aurora-b: rgba(14, 165, 233, 0.06);
+    --dot-grid: rgba(10, 10, 20, 0.06);
+
+    --terminal-bg: #0c0c10;
+    --terminal-text: #e4e4e7;
+}
+
+/* ---------- Page: aurora at the top, a dot grid fading out under it ---------- */
+
+:root[data-theme^='studio'] body {
+    background:
+        radial-gradient(60rem 32rem at 12% -12%, var(--aurora-a), transparent 65%),
+        radial-gradient(48rem 28rem at 92% -18%, var(--aurora-b), transparent 65%),
+        var(--bg);
+    background-attachment: fixed;
+    letter-spacing: -0.006em;
+    font-feature-settings: 'ss01', 'cv11';
+}
+
+:root[data-theme^='studio'] body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(var(--dot-grid) 1px, transparent 1px) 0 0 / 22px 22px;
+    mask-image: linear-gradient(to bottom, #000, transparent 45%);
+    pointer-events: none;
+}
+
+:root[data-theme^='studio'] ::selection {
+    background: rgba(var(--accent-rgb), 0.35);
+    color: var(--text-h);
+}
+
+:root[data-theme^='studio'] h1 {
+    font-weight: 650;
+    letter-spacing: -0.025em;
+}
+
+:root[data-theme^='studio'] :is(h2, h3) {
+    letter-spacing: -0.015em;
+}
+
+:root[data-theme^='studio'] code {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+}
+
+/* ---------- Focus: a soft accent ring ---------- */
+
+:where(:root[data-theme^='studio']) :is(button:focus-visible, input:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visible) {
+    outline: 2px solid rgba(var(--accent-rgb), 0.7);
+    outline-offset: 2px;
+}
+
+:where(:root[data-theme^='studio']) :is(input:focus, select:focus, textarea:focus) {
+    border-color: rgba(var(--accent-rgb), 0.7);
+    box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.16);
+    outline: none;
+}
+
+/* ---------- Buttons: lit from above; primary is a glowing accent ---------- */
+
+:where(:root[data-theme^='studio']) button {
+    min-height: 2.15rem;
+    border-color: var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: linear-gradient(180deg, var(--highlight), transparent 70%), var(--surface-2);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, opacity 0.15s, transform 0.1s;
+}
+
+:where(:root[data-theme^='studio']) button:hover:not(:disabled) {
+    border-color: var(--border-strong);
+    background-color: var(--surface-hover);
+}
+
+:where(:root[data-theme^='studio']) button.btn-primary {
+    border-color: rgba(var(--accent-rgb), 0.9);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 60%), var(--accent);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 14px -4px rgba(var(--accent-rgb), 0.55);
+    color: #09090b;
+}
+
+:where(:root[data-theme^='studio']) button.btn-primary:hover:not(:disabled) {
+    border-color: var(--accent-hover);
+    background-color: var(--accent-hover);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 1px 2px rgba(0, 0, 0, 0.25), 0 6px 20px -4px rgba(var(--accent-rgb), 0.7);
+    color: #09090b;
+}
+
+:where(:root[data-theme^='studio']) button.btn-ghost {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text);
+}
+
+:where(:root[data-theme^='studio']) button.btn-ghost:hover:not(:disabled) {
+    border-color: transparent;
+    background: var(--surface-hover);
+    color: var(--text-h);
+}
+
+:where(:root[data-theme^='studio']) button.warning {
+    border-color: var(--danger);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), transparent 60%), var(--danger);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 4px 14px -6px rgba(var(--danger-rgb), 0.6);
+    color: #fff;
+}
+
+:where(:root[data-theme^='studio']) button.warning:hover:not(:disabled) {
+    border-color: var(--danger);
+    background-color: var(--danger);
+    filter: brightness(1.08);
+    color: #fff;
+}
+
+:where(:root[data-theme^='studio']) :is(button.active-tab, .theme-option.is-active) {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    color: var(--text-h);
+}
+
+/* ---------- Inputs: recessed wells ---------- */
+
+:where(:root[data-theme^='studio']) :is(input, select, textarea) {
+    border-color: var(--border-strong);
+    border-radius: var(--radius-sm);
+    background: var(--well);
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+:where(:root[data-theme^='studio']) input[readonly] {
+    background: var(--surface-2);
+}
+
+:root[data-theme^='studio'] input[type='checkbox'],
+:root[data-theme^='studio'] input[type='radio'] {
+    accent-color: var(--accent);
+}
+
+/* ---------- Cards ---------- */
+
+:root[data-theme^='studio'] :is(.card, .panel) {
+    border-color: var(--border);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.018), transparent 120px), var(--surface);
+    box-shadow: var(--card-shadow);
+}
+
+:root[data-theme^='studio'] :is(.card > h3, .card > .card-row h3, .card > .flex > h3, .card-title) {
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: -0.012em;
+}
+
+:root[data-theme^='studio'] .card-icon {
+    border: 1px solid var(--accent-border);
+    border-radius: 10px;
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.2), rgba(var(--accent-rgb), 0.06));
+}
+
+/* Small caps labels, Vercel-style. */
+:root[data-theme^='studio'] :is(.eyebrow, .stat-label, .rail-stat-label) {
+    color: var(--muted);
+    font-family: var(--sans);
+    font-size: 0.68rem;
+    font-weight: 550;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+:root[data-theme^='studio'] :is(.stat-value, .rail-stat-value, .info-tile .tile-readout) {
+    font-family: var(--sans);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+}
+
+:root[data-theme^='studio'] .alert {
+    border-color: rgba(var(--danger-rgb), 0.3);
+    border-radius: var(--radius-sm);
+}
+
+/* ---------- Status: pills with a live, pulsing dot ---------- */
+
+:root[data-theme^='studio'] :is(.status-badge, .discover-tag, .wake-tag, .group-tag, .navbar-version, .update-pill) {
+    border-radius: 999px;
+}
+
+:root[data-theme^='studio'] .status-badge {
+    padding: 0.2rem 0.6rem 0.2rem 0.5rem;
+    font-size: 0.72rem;
+    font-weight: 550;
+}
+
+:root[data-theme^='studio'] .status-badge.online {
+    border-color: rgba(var(--success-rgb), 0.3);
+}
+
+:root[data-theme^='studio'] .status-badge.offline {
+    border-color: rgba(var(--danger-rgb), 0.3);
+}
+
+:root[data-theme^='studio'] .status-badge.online::before,
+:root[data-theme^='studio'] .server-dot.success-indicator {
+    animation: studio-ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes studio-ping {
+    0% { box-shadow: 0 0 0 0 rgba(var(--success-rgb), 0.55); }
+    80%, 100% { box-shadow: 0 0 0 6px rgba(var(--success-rgb), 0); }
+}
+
+:root[data-theme^='studio'] :is(.discover-tag, .wake-tag, .group-tag) {
+    border-color: var(--border);
+    background: var(--surface-2);
+}
+
+/* ---------- Meters: rounded, with a soft glowing gradient fill ---------- */
+
+:root[data-theme^='studio'] .meter {
+    height: 0.4rem;
+    border-radius: 999px;
+    background: var(--surface-hover);
+}
+
+:root[data-theme^='studio'] .meter-fill {
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(var(--accent-rgb), 0.55), var(--accent));
+    box-shadow: 0 0 12px -2px rgba(var(--accent-rgb), 0.6);
+    transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-theme^='studio'] .meter-fill.warn {
+    background: linear-gradient(90deg, rgba(var(--warning-rgb), 0.55), var(--warning));
+    box-shadow: 0 0 12px -2px rgba(var(--warning-rgb), 0.6);
+}
+
+:root[data-theme^='studio'] .meter-fill.danger {
+    background: linear-gradient(90deg, rgba(var(--danger-rgb), 0.55), var(--danger));
+    box-shadow: 0 0 12px -2px rgba(var(--danger-rgb), 0.6);
+}
+
+/* ---------- Navbar (top bar on narrow and short screens) ---------- */
+
+:root[data-theme^='studio'] .navbar {
+    border-bottom-color: var(--border);
+    background: var(--glass);
+    backdrop-filter: saturate(1.6) blur(16px);
+}
+
+:root[data-theme^='studio'] .navbar-brand {
+    gap: 0.6rem;
+    font-size: 0.9rem;
+    font-weight: 650;
+    letter-spacing: 0.14em;
+}
+
+/* The logo in a small glowing accent tile. */
+:root[data-theme^='studio'] .navbar-brand svg {
+    box-sizing: content-box;
+    width: 18px;
+    height: 18px;
+    padding: 6px;
+    border-radius: 9px;
+    background: linear-gradient(145deg, rgba(var(--accent-rgb), 0.35), rgba(var(--accent-rgb), 0.08));
+    box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.4), 0 4px 16px -4px rgba(var(--accent-rgb), 0.6);
+    color: var(--text-h);
+}
+
+:root[data-theme^='studio'] .navbar-version {
+    border-color: var(--border);
+    background: var(--surface-2);
+    font-size: 0.65rem;
+    letter-spacing: 0;
+}
+
+:root[data-theme^='studio'] .nav-link {
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-weight: 500;
+    box-shadow: none;
+    transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+:root[data-theme^='studio'] .nav-link:hover {
+    background: var(--surface-hover);
+    color: var(--text-h);
+    box-shadow: none;
+}
+
+:root[data-theme^='studio'] .nav-link.active {
+    background: linear-gradient(180deg, var(--highlight), transparent), var(--surface-2);
+    color: var(--text-h);
+    box-shadow: inset 0 0 0 1px var(--border-strong), 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+:root[data-theme^='studio'] .nav-link.active .nav-link-icon {
+    color: var(--accent);
+}
+
+:root[data-theme^='studio'] .avatar {
+    background: linear-gradient(145deg, var(--accent), rgba(var(--accent-rgb), 0.55));
+    color: #09090b;
+    font-weight: 600;
+}
+
+:root[data-theme^='studio'] .navbar-clock {
+    border-left-color: var(--border);
+    font-family: var(--mono);
+}
+
+:root[data-theme^='studio'] .navbar-clock-label {
+    font-weight: 550;
+    letter-spacing: 0.08em;
+}
+
+:root[data-theme^='studio'] .navbar-user {
+    border-left-color: var(--border);
+}
+
+/* ---------- Sidebar layout (wide, normal-height windows) ---------- */
+
+@media (min-width: 901px) and (min-height: 521px) {
+    :root[data-theme^='studio'] .app-shell:has(.workspace) {
+        display: grid;
+        grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+        height: 100vh;
+    }
+
+    :root[data-theme^='studio'] .navbar {
+        height: 100vh;
+        border-right: 1px solid var(--border);
+        border-bottom: 0;
+        background: var(--sidebar-bg);
+    }
+
+    :root[data-theme^='studio'] .navbar-inner {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 1.75rem;
+        height: 100%;
+        max-width: none;
+        padding: 1.15rem 0.85rem 0.85rem;
+        overflow-y: auto;
+    }
+
+    :root[data-theme^='studio'] .navbar-brand {
+        padding: 0 0.35rem;
+    }
+
+    :root[data-theme^='studio'] .navbar-version {
+        margin-left: auto;
+    }
+
+    :root[data-theme^='studio'] .navbar-links {
+        flex: 1;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    :root[data-theme^='studio'] .navbar-links::before {
+        content: 'Workspace';
+        padding: 0 0.65rem 0.5rem;
+        color: var(--muted);
+        font-size: 0.68rem;
+        font-weight: 550;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+
+    :root[data-theme^='studio'] .nav-link {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        padding: 0.5rem 0.65rem;
+        font-size: 0.9rem;
+    }
+
+    :root[data-theme^='studio'] .nav-link-icon {
+        display: block;
+        flex-shrink: 0;
+        width: 18px;
+        height: 18px;
+        color: var(--muted);
+        stroke-width: 1.75;
+        transition: color 0.15s;
+    }
+
+    :root[data-theme^='studio'] .nav-link:hover .nav-link-icon {
+        color: var(--text-h);
+    }
+
+    /* Footer: clock card, then the actions, then the account with Sign out. */
+    :root[data-theme^='studio'] .navbar-actions {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.25rem;
+        padding-top: 0.85rem;
+        border-top: 1px solid var(--border);
+    }
+
+    :root[data-theme^='studio'] .navbar-actions > * {
+        grid-column: 1 / -1;
+    }
+
+    :root[data-theme^='studio'] .navbar-actions > .update-pill {
+        order: -2;
+        margin-bottom: 0.5rem;
+    }
+
+    :root[data-theme^='studio'] .navbar-actions > button.btn-ghost {
+        justify-content: flex-start;
+        padding-inline: 0.65rem;
+        font-size: 0.85rem;
+    }
+
+    :root[data-theme^='studio'] .navbar-clock {
+        order: -1;
+        justify-content: space-between;
+        margin: 0 0 0.5rem;
+        padding: 0.6rem 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        background: var(--surface);
+        box-shadow: var(--card-shadow);
+        font-size: 0.9rem;
+    }
+
+    :root[data-theme^='studio'] .navbar-clock-item {
+        align-items: flex-start;
+        gap: 0.15rem;
+    }
+
+    :root[data-theme^='studio'] .navbar-clock-item + .navbar-clock-item {
+        align-items: flex-end;
+    }
+
+    :root[data-theme^='studio'] .navbar-user {
+        grid-column: 1;
+        order: 1;
+        min-width: 0;
+        margin: 0.5rem 0 0;
+        padding: 0.35rem;
+        border-left: 0;
+        font-weight: 500;
+    }
+
+    :root[data-theme^='studio'] .navbar-username {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    :root[data-theme^='studio'] .navbar-user + button {
+        grid-column: 2;
+        order: 1;
+        min-height: 1.85rem;
+        margin-top: 0.5rem;
+        padding: 0.25rem 0.6rem;
+        font-size: 0.8rem;
+    }
+
+    :root[data-theme^='studio'] .avatar {
+        width: 2rem;
+        height: 2rem;
+    }
+}
+
+/* ---------- Page header layout: the host rail across the top ---------- */
+
+@media (min-width: 721px) and (min-height: 521px) {
+    :root[data-theme^='studio'] .workspace {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        gap: 1.5rem;
+        max-width: none;
+        padding: 1.75rem 2rem 0;
+    }
+
+    :root[data-theme^='studio'] .workspace-main {
+        width: 100%;
+        padding-bottom: 2rem;
+    }
+
+    :root[data-theme^='studio'] .host-rail {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: 1.25rem 1.5rem;
+        overflow: visible;
+    }
+
+    :root[data-theme^='studio'] .rail-page h1 {
+        font-size: 1.75rem;
+        letter-spacing: -0.03em;
+    }
+
+    :root[data-theme^='studio'] .rail-page .eyebrow {
+        margin-bottom: 0.3rem;
+    }
+
+    /* Host chip, right of the title: "Host IP  192.168.x.x  • Online" */
+    :root[data-theme^='studio'] .rail-host {
+        flex-direction: row;
+        align-items: center;
+        gap: 0.65rem;
+        padding: 0.4rem 0.45rem 0.4rem 0.85rem;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--surface);
+        box-shadow: var(--card-shadow);
+    }
+
+    :root[data-theme^='studio'] .rail-host .eyebrow {
+        margin: 0;
+    }
+
+    :root[data-theme^='studio'] .rail-ip {
+        color: var(--text-h);
+        font-family: var(--mono);
+        font-size: 0.85rem;
+        font-weight: 500;
+    }
+
+    :root[data-theme^='studio'] .host-rail .status-badge {
+        padding: 0.2rem 0.6rem 0.2rem 0.5rem;
+        font-size: 0.72rem;
+    }
+
+    :root[data-theme^='studio'] .rail-note {
+        grid-column: 1 / -1;
+    }
+
+    /* KPI cards */
+    :root[data-theme^='studio'] .rail-stats {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+        gap: 0.85rem;
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+
+    :root[data-theme^='studio'] .rail-stat {
+        position: relative;
+        gap: 0.85rem;
+        padding: 1rem 1.1rem 1.1rem;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background:
+            radial-gradient(circle at 100% 0, rgba(var(--accent-rgb), 0.08), transparent 60%),
+            var(--surface);
+        box-shadow: var(--card-shadow);
+    }
+
+    :root[data-theme^='studio'] .rail-stat-line {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.45rem;
+    }
+
+    :root[data-theme^='studio'] .rail-stat-value {
+        font-size: 1.75rem;
+        line-height: 1;
+    }
+
+    :root[data-theme^='studio'] .rail-stat-value .stat-unit {
+        margin-left: 0.2rem;
+        font-size: 0.9rem;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+    }
+
+    :root[data-theme^='studio'] .rail-skeleton {
+        width: 4rem;
+        height: 1.75rem;
+    }
+
+    :root[data-theme^='studio'] .host-rail .meter {
+        height: 0.4rem;
+    }
+}
+
+/* ---------- Host rail on phones (strip) and the rack screen (column) ---------- */
+
+:root[data-theme^='studio'] .rail-stats {
+    border-color: var(--border);
+    box-shadow: var(--card-shadow);
+}
+
+:root[data-theme^='studio'] .rail-ip {
+    font-family: var(--mono);
+}
+
+/* ---------- Home tiles: bento cards that lift on hover ---------- */
+
+:root[data-theme^='studio'] .home-grid {
+    gap: 0.85rem;
+}
+
+:root[data-theme^='studio'] :is(.home-grid > button, .home-grid > .home-tile) {
+    border-color: var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.1rem;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent 60%), var(--surface);
+    box-shadow: var(--card-shadow);
+    transition: border-color 0.2s, box-shadow 0.25s, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-theme^='studio'] .home-grid > button:hover:not(:disabled) {
+    border-color: var(--accent-border);
+    box-shadow: var(--lift-shadow), 0 0 0 4px rgba(var(--accent-rgb), 0.06);
+    transform: translateY(-2px);
+}
+
+:root[data-theme^='studio'] .home-grid > button:active:not(:disabled) {
+    transform: translateY(0);
+}
+
+:root[data-theme^='studio'] .home-grid > * label {
+    font-size: 1.05rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    text-transform: none;
+}
+
+/* Tile icons sit in a small tinted chip. */
+:root[data-theme^='studio'] .home-grid .tile-icon {
+    box-sizing: content-box;
+    width: 18px;
+    height: 18px;
+    padding: 7px;
+    border: 1px solid var(--accent-border);
+    border-radius: 10px;
+    background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.18), rgba(var(--accent-rgb), 0.05));
+    color: var(--accent);
+    stroke-width: 1.75;
+}
+
+:root[data-theme^='studio'] .home-grid > .info-tile {
+    gap: 0.5rem;
+    background-image: radial-gradient(circle at 100% 0, rgba(var(--accent-rgb), 0.1), transparent 60%);
+}
+
+:root[data-theme^='studio'] .home-grid > .info-tile:hover:not(:disabled) {
+    background-image: radial-gradient(circle at 100% 0, rgba(var(--accent-rgb), 0.18), transparent 60%);
+}
+
+:root[data-theme^='studio'] .info-tile .tile-readout {
+    font-size: 1.85rem;
+}
+
+:root[data-theme^='studio'] .info-tile .tile-watermark {
+    opacity: 0.045;
+}
+
+:root[data-theme^='studio'] .home-grid > .info-tile:hover:not(:disabled) .tile-watermark {
+    opacity: 0.1;
+}
+
+:root[data-theme^='studio'] .info-tile .tile-hint {
+    color: var(--muted);
+    font-size: 0.78rem;
+}
+
+:root[data-theme^='studio'] .breadcrumb .current {
+    font-weight: 600;
+}
+
+/* QUICK: accent wash. */
+:root[data-theme^='studio'] :is(.home-grid > .quick-tile, .quick-overlay) {
+    border-color: var(--accent-border);
+    background: var(--surface);
+}
+
+:root[data-theme^='studio'] .quick-fx {
+    background: radial-gradient(120% 120% at 100% 0%, rgba(var(--accent-rgb), 0.28), transparent 60%);
+}
+
+:root[data-theme^='studio'] :is(.quick-tile > label, .quick-overlay-label label) {
+    color: var(--text-h);
+    letter-spacing: -0.015em;
+    text-transform: none;
+}
+
+:root[data-theme^='studio'] .quick-overlay .quick-close {
+    border-radius: 50%;
+}
+
+/* ---------- Dialogs: blurred backdrop, a card that pops in ---------- */
+
+:root[data-theme^='studio'] .modal {
+    background: rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(8px) saturate(1.2);
+}
+
+:root[data-theme='studio-light'] .modal {
+    background: rgba(20, 20, 30, 0.2);
+}
+
+:root[data-theme^='studio'] .modal-content {
+    border: 1px solid var(--border-strong);
+    border-radius: 18px;
+    box-shadow: inset 0 1px 0 var(--highlight), var(--shadow);
+    animation: studio-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes studio-pop {
+    from { opacity: 0; transform: translateY(6px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+}
+
+/* ---------- Terminal drawer ---------- */
+
+:root[data-theme^='studio'] .terminal-panel {
+    border-color: var(--border-strong);
+    border-radius: 16px;
+}
+
+:root[data-theme^='studio'] .terminal-tab {
+    border-color: var(--border-strong);
+    background: var(--glass);
+    backdrop-filter: blur(12px);
+    box-shadow: var(--lift-shadow);
+}
+
+:root[data-theme^='studio'] .terminal-tab-dot {
+    box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.25);
+}
+
+:root[data-theme='studio'] .terminalOutput {
+    background: #060608;
+}
+
+/* ---------- Sign-in ---------- */
+
+:root[data-theme^='studio'] .auth-card {
+    border-color: var(--border-strong);
+    border-radius: 20px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 40%), var(--glass);
+    backdrop-filter: blur(20px);
+    box-shadow: inset 0 1px 0 var(--highlight), var(--shadow);
+}
+
+:root[data-theme^='studio'] .auth-brand {
+    font-weight: 650;
+    letter-spacing: 0.14em;
+}
+
+:root[data-theme^='studio'] .auth-heading h1 {
+    font-size: 1.6rem;
+    letter-spacing: -0.03em;
+}
+
+/* ---------- Settings: theme picker ---------- */
+
+:root[data-theme^='studio'] .theme-option {
+    border-color: var(--border);
+    background: var(--surface-2);
+    box-shadow: none;
+}
+
+:root[data-theme^='studio'] .theme-option.is-active {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    box-shadow: 0 0 0 4px rgba(var(--accent-rgb), 0.12);
+}
+
+:root[data-theme^='studio'] .theme-option.is-active .theme-option-name {
+    color: var(--text-h);
+}
+
+:root[data-theme^='studio'] .theme-swatch {
+    border-color: var(--border);
+}
+
+/* ---------- Motion off ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+    :root[data-theme^='studio'] .status-badge.online::before,
+    :root[data-theme^='studio'] :is(.server-dot.success-indicator, .modal-content) {
+        animation: none;
+    }
+
+    :root[data-theme^='studio'] .home-grid > button:hover:not(:disabled) {
+        transform: none;
+    }
+}
+
+/* ---------- Fixes ---------- */
+
+/* Round dots (the plain base's rule for these can't match: a pseudo-element
+   inside :is() is invalid). */
+:root[data-theme^='studio'] .status-badge::before {
+    border-radius: 50%;
+}
+
+/* Some labels are lower case in the markup (other themes set them in caps):
+   capitalize just the first letter. */
+:root[data-theme^='studio'] .breadcrumb > span {
+    display: inline-block;
+}
+
+:root[data-theme^='studio'] .breadcrumb > span::first-letter,
+:root[data-theme^='studio'] .home-grid > * label::first-letter {
+    text-transform: uppercase;
+}
+
+/* Dark text on the light blue accent, as in Tactical. theme-plain.css sets
+   white text on primary buttons in light themes, through an :is() that takes
+   its strongest selector's weight; these match it and come later. */
+:root[data-theme='studio-light'] button.btn-primary,
+:root[data-theme='studio-light'] button.btn-primary:hover:not(:disabled) {
+    color: #09090b;
+}

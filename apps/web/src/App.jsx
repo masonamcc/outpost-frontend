@@ -8,6 +8,9 @@ import './styles/theme-paper.css'
 import './styles/theme-cozy.css'
 import './styles/theme-phosphor.css'
 import './styles/theme-minimal.css'
+import '@fontsource-variable/geist'
+import '@fontsource-variable/geist-mono'
+import './styles/theme-studio.css'
 import Home from "./pages/home.jsx";
 import {Navigate, Route, Routes, useLocation} from "react-router";
 import Settings from "./pages/settings.jsx";
