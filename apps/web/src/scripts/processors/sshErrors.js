@@ -22,12 +22,12 @@ export function sshLoginError(output, code) {
     }
     if (code === 5 || /Permission denied/i.test(text)) return 'Wrong username or password.'
     if (/HOST IDENTIFICATION HAS CHANGED|Host key verification failed/i.test(text)) {
-        return "This machine's SSH key has changed since the server last connected to it. If that's expected, run ssh-keygen -R <ip> on the Outpost server and try again."
+        return "This machine's SSH key has changed since the server last connected to it. If that's expected, run ssh-keygen -R <ip> on the Carrier server and try again."
     }
     if (/Connection refused/i.test(text)) return "SSH isn't running on that machine (connection refused)."
     if (/timed out|No route to host|Host is unreachable|Network is unreachable/i.test(text)) {
         return "Couldn't reach it. It needs to be turned on and on the network."
     }
-    if (/sshpass: (command )?not found/i.test(text)) return "sshpass isn't installed on the Outpost server."
+    if (/sshpass: (command )?not found/i.test(text)) return "sshpass isn't installed on the Carrier server."
     return null
 }

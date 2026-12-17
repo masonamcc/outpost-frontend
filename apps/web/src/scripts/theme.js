@@ -8,7 +8,7 @@
 //   data-tone   'light' or 'dark'; light themes share a few fixes in theme-plain.css.
 // `swatch` is [page, surface, accent], for the picker's preview.
 
-const THEME_KEY = 'outpost-theme'
+const THEME_KEY = 'carrier-theme'
 
 export const THEMES = [
     {key: 'tactical', label: 'Tactical', base: 'tactical', tone: 'dark',

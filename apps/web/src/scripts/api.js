@@ -7,10 +7,10 @@ const backendUrl = '/api'
 // Kept for callers that pass the host around (e.g. addAServer).
 export const backendHost = window.location.hostname
 
-const TOKEN_KEY = 'outpost-token'
+const TOKEN_KEY = 'carrier-token'
 
 // Fired when the backend rejects our token, so the app can show the sign-in screen.
-export const SIGNED_OUT_EVENT = 'outpost:signed-out'
+export const SIGNED_OUT_EVENT = 'carrier:signed-out'
 
 export function getToken() {
     return localStorage.getItem(TOKEN_KEY)

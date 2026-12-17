@@ -30,7 +30,7 @@ export function runScript({scriptId, content}, login, sudo) {
 
 // The SSH username last used for each server, so it's filled in next time.
 // Passwords are never kept.
-const LAST_USER_KEY = 'outpost-script-users'
+const LAST_USER_KEY = 'carrier-script-users'
 
 export function lastSshUser(ipAddress) {
     try {

@@ -374,14 +374,17 @@ function DiscoverScreen({scan, scanning, onRescan, components, setComponents, ca
                               title={device.privateMac ? 'Randomized (private) MAC address, usually a phone or laptop' : undefined}>
                             {device.mac || '—'}{device.privateMac && ' · private'}
                         </span>
-                        {device.isSelf
-                            ? <span className={'discover-tag'}>This server</span>
-                            : savedIps.has(device.ip)
-                                ? <span className={'discover-tag'}>Saved</span>
-                                : canAdd && <button className={'button-small'} onClick={() => addDevice(device)}
-                                          disabled={adding !== null}>
-                                    {adding === device.ip ? 'Saving…' : 'Save Server'}
-                                  </button>}
+                        {/* One fixed-size slot, so tags and buttons line up row to row. */}
+                        <span className={'discover-action'}>
+                            {device.isSelf
+                                ? <span className={'discover-tag'}>This server</span>
+                                : savedIps.has(device.ip)
+                                    ? <span className={'discover-tag'}>Saved</span>
+                                    : canAdd && <button className={'button-small'} onClick={() => addDevice(device)}
+                                              disabled={adding !== null}>
+                                        {adding === device.ip ? 'Saving…' : 'Save Server'}
+                                      </button>}
+                        </span>
                     </div>
                 ))}
             </div>
@@ -508,7 +511,7 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
             setScan({...result, scannedAt: timestamp()})
         } catch (err) {
             console.error(err)
-            setScan(prev => ({...prev, devices: prev?.devices || [], error: 'Scan failed. Is the Outpost backend running?'}))
+            setScan(prev => ({...prev, devices: prev?.devices || [], error: 'Scan failed. Is the Carrier backend running?'}))
         }
         setScanning(false)
     }

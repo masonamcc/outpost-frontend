@@ -1,21 +1,21 @@
-# Outpost — backend
+# Carrier — backend
 
-The Express server behind [Outpost](../web), a dashboard for a home server rack. It handles accounts and permissions, and stores saved data in SQLite. It also runs commands on the host and on other machines over SSH, streaming their output back to the browser, and updates Outpost itself.
+The Express server behind [Carrier](../web), a dashboard for a home server rack. It handles accounts and permissions, and stores saved data in SQLite. It also runs commands on the host and on other machines over SSH, streaming their output back to the browser, and updates Carrier itself.
 
-Outpost targets Linux hosts.
+Carrier targets Linux hosts.
 
 ## Installing
 
-On the Linux machine that should run Outpost:
+On the Linux machine that should run Carrier:
 
 ```sh
-curl -fsSL https://api.rackie.io/install-outpost.sh | bash
+curl -fsSL https://api.rackie.io/install-carrier.sh | bash
 ```
 
 The installer:
 
 1. installs Docker if it's missing;
-2. writes `/opt/outpost/docker-compose.yml`;
+2. writes `/opt/carrier/docker-compose.yml`;
 3. starts the frontend and backend containers;
 4. prints a one-time **setup code**.
 
@@ -25,7 +25,7 @@ Only the frontend container is published, on port 4455. It proxies `/api/*` to t
 
 - `pid: host` and `privileged: true`, so it can run commands on the host with `nsenter`;
 - `/var/run/docker.sock` mounted, so it can read container stats and update itself;
-- `/opt/outpost/data` mounted, so accounts and data survive updates;
+- `/opt/carrier/data` mounted, so accounts and data survive updates;
 - `TRUST_PROXY=1`, so sign-in lockouts apply per client IP instead of to everyone.
 
 ## How it works
@@ -77,7 +77,7 @@ Groups and permissions are handled in `access.js`:
 - Every user belongs to zero or more groups. A group has a list of features, and a user can use a feature if any of their groups has it.
 - The built-in `admins` group always has every feature, and is the only group that can manage accounts or groups, use `/run` or `/apps`, or write most `/store` keys.
 - Permissions are worked out on every request, so changes apply immediately.
-- Outpost won't let you remove the last admin.
+- Carrier won't let you remove the last admin.
 - Accounts created before groups existed are moved into `admins` on startup.
 
 Feature keys:
@@ -160,7 +160,7 @@ All routes need a signed-in user except `/health` and `/auth/status`, `/auth/reg
 
 ## Data
 
-Everything is kept in `OUTPOST_DATA_DIR`. The default is `/opt/outpost/data` in Docker, or `./data` next to the code when run directly.
+Everything is kept in `CARRIER_DATA_DIR`. The default is `/opt/carrier/data` in Docker, or `./data` next to the code when run directly.
 
 | File | |
 | --- | --- |
@@ -168,7 +168,7 @@ Everything is kept in `OUTPOST_DATA_DIR`. The default is `/opt/outpost/data` in 
 | `groups.json` | Groups and their features |
 | `session-secret` | Key that signs session tokens |
 | `setup-code` | One-time code; only exists until the first account is created |
-| `outpost.db` | SQLite: key-value store and saved scripts |
+| `carrier.db` | SQLite: key-value store and saved scripts |
 
 The folder is created with mode 700. `data/` is gitignored and excluded from the Docker image. Never commit it.
 
@@ -181,7 +181,7 @@ npm run dev      # nodemon, http://localhost:4456
 npm start
 ```
 
-Point the frontend's dev server at it with `OUTPOST_BACKEND=http://localhost:4456 npm run dev`, run in `apps/web`.
+Point the frontend's dev server at it with `CARRIER_BACKEND=http://localhost:4456 npm run dev`, run in `apps/web`.
 
 Outside Docker, `/run` and actions run commands **on your machine**.
 
@@ -189,7 +189,7 @@ Environment variables:
 
 | Variable | |
 | --- | --- |
-| `OUTPOST_DATA_DIR` | Where accounts and the database live |
+| `CARRIER_DATA_DIR` | Where accounts and the database live |
 | `TRUST_PROXY` | Set when behind a proxy (the installer sets `1`) so `req.ip` is the real client. Leave it unset if clients can reach the backend directly, or they could fake their IP |
 
 ## Project layout

@@ -9,7 +9,7 @@
 //                            unsaved text needs Write scripts.
 //
 // Scripts run on the other machine as the SSH user (or through sudo), never
-// on the Outpost host itself. The script is sent base64-encoded, written to a
+// on the Carrier host itself. The script is sent base64-encoded, written to a
 // temp file there, run with its #! interpreter (bash, or sh, without one) and
 // deleted. The output streams back ending with "[exit code: N]", where N is
 // the script's exit code (or ssh's 255 / sshpass's 5 if it never got to run).

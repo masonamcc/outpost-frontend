@@ -7,7 +7,7 @@
 //                         -> { path, size, truncated, binary, content }
 //                         The first MAX_PREVIEW bytes, for showing in the browser.
 //   POST /files/download  { ...login, path } -> the file's bytes
-//   POST /files/upload    body: the file; header X-Outpost-Upload: base64 JSON { ...login, dir, name }
+//   POST /files/upload    body: the file; header X-Carrier-Upload: base64 JSON { ...login, dir, name }
 //                         -> { ok: true }. Needs "Upload, copy, move and delete files".
 //   POST /files/delete    { ...login, dir, names } -> { ok: true }
 //                         Deletes entries of one folder. Needs "Upload, copy, move and delete files".
@@ -135,7 +135,7 @@ function uploadScript(dir, name, size) {
 cd -- ${shellQuote(dir)} 2>/dev/null || { [ -e ${shellQuote(dir)} ] && exit ${WRONG_KIND}; exit ${NOT_FOUND}; }
 n=${shellQuote(name)}
 if [ -e "$n" ] || [ -L "$n" ]; then exit ${EXISTS}; fi
-t=".outpost-upload.$$"
+t=".carrier-upload.$$"
 cat > "$t" 2>/dev/null || { rm -f "$t"; exit ${NO_PERMISSION}; }
 got=$(wc -c < "$t" | tr -d ' ')
 if [ "$got" != ${size} ]; then rm -f "$t"; exit ${INCOMPLETE}; fi
@@ -193,7 +193,7 @@ exec tar -xpf -
 `;
 }
 
-// Both ends on one server: cp -a or mv there, without going through Outpost.
+// Both ends on one server: cp -a or mv there, without going through Carrier.
 function localScript(fromDir, toDir, names, mode) {
     return `
 s=${shellQuote(fromDir)}
@@ -455,12 +455,12 @@ module.exports = function filesRouter({ hostSpawn }) {
     }));
 
     // POST /files/upload, body: the file's bytes (application/octet-stream).
-    // Header X-Outpost-Upload: base64 of JSON { user, password, ipAddress, sudo, dir, name }.
+    // Header X-Carrier-Upload: base64 of JSON { user, password, ipAddress, sudo, dir, name }.
     // One file per request; never replaces an existing file. -> { ok: true }
     router.post('/upload', access.requirePermission('filesWrite'), handle(async (req, res) => {
         let info;
         try {
-            info = JSON.parse(Buffer.from(String(req.get('X-Outpost-Upload') || ''), 'base64').toString('utf8'));
+            info = JSON.parse(Buffer.from(String(req.get('X-Carrier-Upload') || ''), 'base64').toString('utf8'));
         } catch {
             throw new ActionError('Missing upload details');
         }

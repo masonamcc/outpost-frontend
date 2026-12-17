@@ -5,13 +5,13 @@
 Check that both containers are running on the host:
 
 ```sh
-sudo docker ps --filter name=outpost
+sudo docker ps --filter name=carrier
 ```
 
-You should see `outpost-frontend` and `outpost-backend`. If not, start them again:
+You should see `carrier-frontend` and `carrier-backend`. If not, start them again:
 
 ```sh
-cd /opt/outpost && sudo docker compose up -d
+cd /opt/carrier && sudo docker compose up -d
 ```
 
 Still nothing? Make sure TCP port `4455` is open in the host's firewall, and that you're using the host's current IP.
@@ -19,11 +19,11 @@ Still nothing? Make sure TCP port `4455` is open in the host's firewall, and tha
 ## Reading the logs
 
 ```sh
-sudo docker logs outpost-backend
-sudo docker logs outpost-frontend
+sudo docker logs carrier-backend
+sudo docker logs carrier-frontend
 ```
 
-Everything Outpost runs also shows up in the **Terminal** panel, on the right edge of the screen.
+Everything Carrier runs also shows up in the **Terminal** panel, on the right edge of the screen.
 
 ## Locked out of sign-in
 
@@ -51,11 +51,11 @@ See [If it doesn't wake](doc:04-wake-on-lan).
 
 ## Starting over
 
-Your data lives in `/opt/outpost/data`. Removing it deletes every account, saved server and script, and gives you a new setup code:
+Your data lives in `/opt/carrier/data`. Removing it deletes every account, saved server and script, and gives you a new setup code:
 
 ```sh
-cd /opt/outpost && sudo docker compose down
-sudo rm -rf /opt/outpost/data
+cd /opt/carrier && sudo docker compose down
+sudo rm -rf /opt/carrier/data
 sudo docker compose up -d
-sudo cat /opt/outpost/data/setup-code
+sudo cat /opt/carrier/data/setup-code
 ```

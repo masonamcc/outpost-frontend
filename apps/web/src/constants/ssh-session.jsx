@@ -98,7 +98,7 @@ export default function SshSession({session, active, onStatus}) {
             else if (message.type === 'exit') end(`\x1b[2m[session ended${message.code ? `, exit code ${message.code}` : ''}]\x1b[0m`)
         }
 
-        ws.onerror = () => end('\x1b[31mCould not reach the Outpost backend.\x1b[0m')
+        ws.onerror = () => end('\x1b[31mCould not reach the Carrier backend.\x1b[0m')
         ws.onclose = () => end('\x1b[2m[disconnected]\x1b[0m')
 
         const input = term.onData(data => send({type: 'input', data}))

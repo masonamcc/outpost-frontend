@@ -195,7 +195,7 @@ export default function Scripts({user, components}) {
             const output = await readStream(response, (soFar) => setRun(prev => ({...prev, output: soFar})))
             setRun({running: false, output, serverName: name, result: processScriptRun(output, sudo)})
         } catch (err) {
-            const result = {state: 'error', message: `Lost the connection to Outpost: ${err.message}`}
+            const result = {state: 'error', message: `Lost the connection to Carrier: ${err.message}`}
             setRun(prev => ({...prev, running: false, result}))
         }
     }

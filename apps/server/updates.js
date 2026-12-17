@@ -1,8 +1,8 @@
-// Update checks and self-updates for an Outpost install.
+// Update checks and self-updates for a Carrier install.
 //
-// Outpost finds its own install from the labels Docker Compose puts on its
+// Carrier finds its own install from the labels Docker Compose puts on its
 // containers (project name, compose file, folder), so it works for prod
-// (/opt/outpost) and NPE (/opt/outpost-npe) alike with no extra settings.
+// (/opt/carrier) and NPE (/opt/carrier-npe) alike with no extra settings.
 //
 // "Is there an update?" compares the image digest each container is running
 // with the digest of the same tag on Docker Hub. The changes come from labels
@@ -23,16 +23,16 @@ const LABEL = {
     version: 'org.opencontainers.image.version',
     revision: 'org.opencontainers.image.revision',
     created: 'org.opencontainers.image.created',
-    changelog: 'io.outpost.changelog',
-    dirty: 'io.outpost.dirty',
-    uncommitted: 'io.outpost.uncommitted',
+    changelog: 'io.carrier.changelog',
+    dirty: 'io.carrier.dirty',
+    uncommitted: 'io.carrier.uncommitted',
 };
 
 // How long the timer-based checks reuse Docker Hub's answer. Refreshes skip it
 // (?force=1); that's cheap because a check is just a HEAD request per image.
 const REMOTE_CACHE_MS = 15 * 60 * 1000;
 const STALE_UPDATE_MS = 20 * 60 * 1000; // a "started" update with no result after this has failed
-const UPDATE_LOG = 'outpost-update.log';
+const UPDATE_LOG = 'carrier-update.log';
 
 const MANIFEST_TYPES = [
     'application/vnd.oci.image.index.v1+json',
@@ -45,7 +45,7 @@ const shq = (value) => `'${String(value).replace(/'/g, `'\\''`)}'`;
 
 // ---------- Docker Hub ----------
 
-// "masonamcc/outpost-frontend:latest" -> {repo, tag}. Only Docker Hub images.
+// "masonamcc/carrier-frontend:latest" -> {repo, tag}. Only Docker Hub images.
 function parseImageRef(ref) {
     let name = String(ref || '');
     if (name.includes('@')) return null; // pinned by digest: nothing to update
@@ -208,11 +208,11 @@ module.exports = function createUpdater({ hostShell, isDocker }) {
 
     // This container's compose project and the containers in it.
     async function findInstall() {
-        if (!isDocker) throw new Error('Updates only work when Outpost runs in Docker.');
+        if (!isDocker) throw new Error('Updates only work when Carrier runs in Docker.');
         const [self] = await inspect([selfContainerId()]);
         const labels = self?.Config?.Labels || {};
         const project = labels['com.docker.compose.project'];
-        if (!project) throw new Error('Outpost was not started with Docker Compose, so it can\'t update itself.');
+        if (!project) throw new Error('Carrier was not started with Docker Compose, so it can\'t update itself.');
 
         const ids = (await hostShell(
             `docker ps -aq --filter ${shq(`label=com.docker.compose.project=${project}`)}`
@@ -263,7 +263,7 @@ module.exports = function createUpdater({ hostShell, isDocker }) {
     }
 
     async function status(force) {
-        if (!isDocker) return { supported: false, reason: 'Updates only work when Outpost runs in Docker.' };
+        if (!isDocker) return { supported: false, reason: 'Updates only work when Carrier runs in Docker.' };
 
         const install = await findInstall();
         if (force || Date.now() - remoteCache.at > REMOTE_CACHE_MS) remoteCache = { at: Date.now(), byRef: {} };
@@ -334,7 +334,7 @@ module.exports = function createUpdater({ hostShell, isDocker }) {
             `} >> ${shq(log)} 2>&1`,
         ].join('\n');
 
-        const unit = `outpost-update-${Date.now()}`;
+        const unit = `carrier-update-${Date.now()}`;
         // Trim the log to its last 300 lines, then mark the update as started
         // before it runs, so a status check right after this already sees it.
         const tmp = `${log}.tmp`;

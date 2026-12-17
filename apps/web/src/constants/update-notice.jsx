@@ -76,11 +76,11 @@ function ImageChanges({image}) {
     )
 }
 
-// Navbar button that appears when a newer Outpost image is on Docker Hub. It
+// Navbar button that appears when a newer Carrier image is on Docker Hub. It
 // opens the list of changes, and "Update now" has the server pull the new
-// images and restart Outpost, then reloads this page once it's back.
+// images and restart Carrier, then reloads this page once it's back.
 // The navbar's Refresh button fires this so the update check runs again too.
-export const REFRESH_EVENT = 'outpost:refresh'
+export const REFRESH_EVENT = 'carrier:refresh'
 
 function UpdateNotice() {
     const [status, setStatus] = useState(null)
@@ -145,11 +145,11 @@ function UpdateNotice() {
             try {
                 next = await getUpdateStatus()
             } catch (err) {
-                // 404: Outpost is back, but its new version has no update
+                // 404: Carrier is back, but its new version has no update
                 // feature (e.g. rolled back to an older image). Still done.
                 if (err.status === 404 && sawRestart) backWithoutUpdates = true
                 sawRestart = true
-                setMessage('Restarting Outpost…')
+                setMessage('Restarting Carrier…')
             }
             if (cancelled) return
             if (backWithoutUpdates) {
@@ -162,7 +162,7 @@ function UpdateNotice() {
             const state = next?.update?.state
             if (state === 'failed') {
                 setPhase('failed')
-                setMessage('The update didn\'t finish. Outpost is still running the old version.')
+                setMessage('The update didn\'t finish. Carrier is still running the old version.')
                 setLog(next.update.log || '')
                 return
             }
@@ -224,7 +224,7 @@ function UpdateNotice() {
 
     return (
         <>
-            <button className={'update-pill'} onClick={openReview} title={'A newer version of Outpost is available'}>
+            <button className={'update-pill'} onClick={openReview} title={'A newer version of Carrier is available'}>
                 <span className={'update-dot'}/>
                 <span className={'update-pill-text'}>{phase === 'updating' ? 'Updating…' : 'Update available'}</span>
             </button>
@@ -235,7 +235,7 @@ function UpdateNotice() {
                          role={'dialog'} aria-modal={'true'} aria-labelledby={'update-title'}>
                         <div className={'flex space-between'} style={{alignItems: 'center'}}>
                             <h2 id={'update-title'}>
-                                {busy ? 'Updating Outpost' : phase === 'failed' ? 'Update problem' : status.updateAvailable ? 'Update available' : 'Outpost is up to date'}
+                                {busy ? 'Updating Carrier' : phase === 'failed' ? 'Update problem' : status.updateAvailable ? 'Update available' : 'Carrier is up to date'}
                             </h2>
                             {!busy && <button className={'button-small'} onClick={close}>Close</button>}
                         </div>
@@ -246,7 +246,7 @@ function UpdateNotice() {
                                 {images.map(image => <ImageChanges key={image.service} image={image}/>)}
                             </div>
                             <p className={'stat-detail'}>
-                                Updating restarts Outpost, which takes about a minute. Your account and saved data are kept,
+                                Updating restarts Carrier, which takes about a minute. Your account and saved data are kept,
                                 and this page reloads by itself when it's done.
                             </p>
                             <div className={'flex gap-half'} style={{justifyContent: 'flex-end'}}>

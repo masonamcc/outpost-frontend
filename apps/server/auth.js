@@ -1,6 +1,6 @@
 // Username/password accounts and signed session tokens.
 //
-// Data lives in OUTPOST_DATA_DIR (default /opt/outpost/data). In Docker, mount
+// Data lives in CARRIER_DATA_DIR (default /opt/carrier/data). In Docker, mount
 // that directory as a volume so accounts survive container upgrades.
 //
 // Registration is only open while no account exists, and it requires a
@@ -26,10 +26,16 @@ const express = require('express');
 
 const scrypt = promisify(crypto.scrypt);
 
-// In Docker: /opt/outpost/data (the installer mounts it). Run directly (dev):
+// In Docker: /opt/carrier/data (the installer mounts it). Run directly (dev):
 // ./data next to this file, so dev never shares prod's accounts or database.
-const DATA_DIR = process.env.OUTPOST_DATA_DIR
-    || (fs.existsSync('/.dockerenv') ? '/opt/outpost/data' : path.join(__dirname, 'data'));
+// Carrier used to be called Outpost: an older compose file still mounts the old
+// path, so use that rather than start empty in an unmounted folder.
+function defaultDataDir() {
+    if (!fs.existsSync('/.dockerenv')) return path.join(__dirname, 'data');
+    const isOldMount = !fs.existsSync('/opt/carrier/data') && fs.existsSync('/opt/outpost/data');
+    return isOldMount ? '/opt/outpost/data' : '/opt/carrier/data';
+}
+const DATA_DIR = process.env.CARRIER_DATA_DIR || process.env.OUTPOST_DATA_DIR || defaultDataDir();
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const SECRET_FILE = path.join(DATA_DIR, 'session-secret');
 const SETUP_CODE_FILE = path.join(DATA_DIR, 'setup-code');
@@ -134,7 +140,7 @@ function initSetupCode() {
         fs.writeFileSync(SETUP_CODE_FILE, `${code}\n`, { mode: 0o600 });
     }
     console.log('==================================================');
-    console.log(` Outpost setup code: ${code}`);
+    console.log(` Carrier setup code: ${code}`);
     console.log(' Enter it in the browser to create your account.');
     console.log('==================================================');
 }

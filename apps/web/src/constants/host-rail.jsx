@@ -51,7 +51,7 @@ function Stat({label, value, unit, percent, loading, neutral, title}) {
 
 export default function HostRail({user, hostIp, serverStatus}) {
     const {pathname} = useLocation()
-    const page = PAGES[pathname] || {eyebrow: 'Outpost', title: ''}
+    const page = PAGES[pathname] || {eyebrow: 'Carrier', title: ''}
     const canSeeStats = can(user, 'dashboard')
 
     const loading = serverStatus === null

@@ -7,8 +7,8 @@ import pkg from './package.json' with { type: 'json' }
 
 // Where /api is forwarded during `npm run dev` / `vite preview`.
 // Defaults to the backend on your server (config.json); override with
-// OUTPOST_BACKEND=http://localhost:4456 to use a locally running backend.
-const backendTarget = process.env.OUTPOST_BACKEND || `http://${config.hostIp}:${config.backendPort}`
+// CARRIER_BACKEND=http://localhost:4456 to use a locally running backend.
+const backendTarget = process.env.CARRIER_BACKEND || `http://${config.hostIp}:${config.backendPort}`
 
 const apiProxy = {
   '/api': {
@@ -22,8 +22,8 @@ const apiProxy = {
 export default defineConfig({
   // The version shown in the navbar (from package.json) and when it was built.
   define: {
-    'import.meta.env.VITE_OUTPOST_VERSION': JSON.stringify(pkg.version),
-    'import.meta.env.VITE_OUTPOST_BUILT': JSON.stringify(new Date().toISOString()),
+    'import.meta.env.VITE_CARRIER_VERSION': JSON.stringify(pkg.version),
+    'import.meta.env.VITE_CARRIER_BUILT': JSON.stringify(new Date().toISOString()),
   },
   plugins: [
     react(),

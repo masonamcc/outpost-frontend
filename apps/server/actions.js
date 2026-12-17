@@ -167,7 +167,7 @@ print "WAKE_SENT=", join(",", @to), "\n";
 // there is one), then reports its Wake-on-LAN state:
 //   WOL_HOST, WOL_IFACE, WOL_MAC, WOL_WIRELESS, WOL_ETHTOOL=missing,
 //   WOL_SUPPORTS (e.g. pumbg), WOL_STATE (g = magic packet on, d = off),
-//   WOL_PERSIST (nm | outpost | config | none), WOL_NOTE, WOL_ERROR
+//   WOL_PERSIST (nm | carrier | config | none), WOL_NOTE, WOL_ERROR
 // "enable" installs ethtool if needed, runs `ethtool -s <card> wol g`, and
 // makes it stick after a reboot with NetworkManager or a systemd unit.
 const WOL_SCRIPT = String.raw`
@@ -216,8 +216,9 @@ persistence() {
     if [ -n "$CON" ] && nmcli -g 802-3-ethernet.wake-on-lan connection show "$CON" 2>/dev/null | grep -q magic; then
         echo nm; return
     fi
-    if command -v systemctl >/dev/null 2>&1 && systemctl is-enabled outpost-wol.service >/dev/null 2>&1; then
-        echo outpost; return
+    # outpost-wol: added before Outpost was renamed to Carrier
+    if command -v systemctl >/dev/null 2>&1 && { systemctl is-enabled carrier-wol.service || systemctl is-enabled outpost-wol.service; } >/dev/null 2>&1; then
+        echo carrier; return
     fi
     if grep -rqsE 'wakeonlan:[[:space:]]*(true|yes)' /etc/netplan 2>/dev/null \
         || grep -rqsE '^[[:space:]]*ethernet-wol[[:space:]]+g' /etc/network/interfaces /etc/network/interfaces.d 2>/dev/null \
@@ -272,9 +273,9 @@ if [ "$MODE" = enable ]; then
     if [ -n "$CON" ] && nmcli connection modify "$CON" 802-3-ethernet.wake-on-lan magic 2>/dev/null; then
         echo "Saved it in the NetworkManager connection \"$CON\" so it stays on after a reboot"
     elif command -v systemctl >/dev/null 2>&1 && [ -d /etc/systemd/system ]; then
-        cat > /etc/systemd/system/outpost-wol.service <<EOF
+        cat > /etc/systemd/system/carrier-wol.service <<EOF
 [Unit]
-Description=Turn on Wake-on-LAN for $PHYS (added by Outpost)
+Description=Turn on Wake-on-LAN for $PHYS (added by Carrier)
 After=network.target
 
 [Service]
@@ -284,10 +285,14 @@ ExecStart=$ETHTOOL -s $PHYS wol g
 [Install]
 WantedBy=multi-user.target
 EOF
-        if systemctl daemon-reload && systemctl enable outpost-wol.service >/dev/null 2>&1; then
-            echo "Added outpost-wol.service so it stays on after a reboot"
+        if systemctl daemon-reload && systemctl enable carrier-wol.service >/dev/null 2>&1; then
+            echo "Added carrier-wol.service so it stays on after a reboot"
+            if [ -f /etc/systemd/system/outpost-wol.service ]; then
+                systemctl disable outpost-wol.service >/dev/null 2>&1
+                rm -f /etc/systemd/system/outpost-wol.service
+            fi
         else
-            echo "WOL_NOTE=Couldn't enable outpost-wol.service, so Wake-on-LAN may turn off after a reboot"
+            echo "WOL_NOTE=Couldn't enable carrier-wol.service, so Wake-on-LAN may turn off after a reboot"
         fi
     else
         echo "WOL_NOTE=Couldn't make the setting permanent on this system, so it may turn off after a reboot"

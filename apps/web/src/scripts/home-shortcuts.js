@@ -34,7 +34,7 @@ const byId = Object.fromEntries(SHORTCUTS.map(s => [s.id, s]))
 export const shortcut = (id) => byId[id]
 
 // The tile list is kept per user, in this browser.
-const storageKey = (user) => `outpost-home-tiles:${user?.username || ''}`
+const storageKey = (user) => `carrier-home-tiles:${user?.username || ''}`
 
 export function loadTiles(user) {
     try {

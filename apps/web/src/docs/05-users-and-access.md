@@ -31,4 +31,4 @@ Each group has a list of features its members can use, set in the feature × gro
 - The built-in **Admins** group always has every feature. Only admins manage accounts or run raw commands.
 - Changes apply immediately.
 - Resetting a password signs that user out everywhere.
-- Outpost won't let you remove the last admin.
+- Carrier won't let you remove the last admin.

@@ -98,7 +98,7 @@ function NoAccess() {
   )
 }
 
-const TERMINAL_KEY = 'outpost-terminal-open'
+const TERMINAL_KEY = 'carrier-terminal-open'
 
 function Dashboard({user, refreshUser}) {
 

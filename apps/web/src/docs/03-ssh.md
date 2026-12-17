@@ -1,6 +1,6 @@
 # Set up SSH on your servers
 
-Scripts, Files, the SSH test and Wake-on-LAN setup all log in to your other machines over SSH, from the Outpost host. Each machine you want to manage needs an SSH server that accepts password logins.
+Scripts, Files, the SSH test and Wake-on-LAN setup all log in to your other machines over SSH, from the Carrier host. Each machine you want to manage needs an SSH server that accepts password logins.
 
 ## On each server
 
@@ -16,7 +16,7 @@ sudo dnf install openssh-server
 sudo systemctl enable --now sshd
 ```
 
-Outpost logs in with a **username and password**, so password logins must be allowed. Check `/etc/ssh/sshd_config` for:
+Carrier logs in with a **username and password**, so password logins must be allowed. Check `/etc/ssh/sshd_config` for:
 
 ```
 PasswordAuthentication yes
@@ -24,7 +24,7 @@ PasswordAuthentication yes
 
 After changing it, restart SSH with `sudo systemctl restart ssh` (or `sshd`).
 
-## On the Outpost host
+## On the Carrier host
 
 The host needs `ssh` and `sshpass`:
 
@@ -41,8 +41,8 @@ sudo apt install openssh-client sshpass
 
 ## How passwords are handled
 
-- Passwords are used to log in and never stored. Live sessions only log in with a password, never with the Outpost host's own SSH keys.
-- The first time Outpost connects to a machine, it accepts and remembers that machine's host key.
+- Passwords are used to log in and never stored. Live sessions only log in with a password, never with the Carrier host's own SSH keys.
+- The first time Carrier connects to a machine, it accepts and remembers that machine's host key.
 - When something needs root, such as reading root-only folders, turn on **sudo**. The same password is sent to `sudo`, so the user must be allowed to use it.
 
 ## File browsing

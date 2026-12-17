@@ -102,7 +102,7 @@ function timeAgo(time) {
 }
 
 // The SSH username last used for a server, remembered in this browser.
-const SSH_USER_KEY = (ip) => `outpost-ssh-user:${ip}`
+const SSH_USER_KEY = (ip) => `carrier-ssh-user:${ip}`
 
 // The Saved servers view: the list, adding, and editing a server. Each card
 // pings its server and opens a live SSH session in the terminal; Edit renames,

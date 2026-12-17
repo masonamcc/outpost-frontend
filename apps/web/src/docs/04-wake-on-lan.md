@@ -1,6 +1,6 @@
 # Set up Wake-on-LAN
 
-Wake-on-LAN lets Outpost turn a machine on by sending a "magic packet" to its network card. Three things must be in place: the BIOS setting, the operating system setting, and a wired connection.
+Wake-on-LAN lets Carrier turn a machine on by sending a "magic packet" to its network card. Three things must be in place: the BIOS setting, the operating system setting, and a wired connection.
 
 ## 1. Turn it on in the BIOS or UEFI
 
@@ -13,13 +13,13 @@ The names vary by manufacturer. Save and exit.
 
 ## 2. Turn it on in the operating system
 
-Outpost can do this for you over SSH:
+Carrier can do this for you over SSH:
 
 1. [Set up SSH](doc:03-ssh) on the machine first.
 2. Go to **Servers → Wake** and find the machine.
 3. Press **Check** to read its setting, or **Turn on** to enable it. Both ask for the machine's SSH login.
 
-Outpost sets it on the network card and makes it **persistent** across reboots, using NetworkManager when the machine has it, or a small `outpost-wol` systemd service otherwise. The user must be able to use `sudo`.
+Carrier sets it on the network card and makes it **persistent** across reboots, using NetworkManager when the machine has it, or a small `carrier-wol` systemd service otherwise. The user must be able to use `sudo`.
 
 To do it by hand instead:
 

@@ -1,6 +1,6 @@
 # Carrier
 
-A dashboard for a home server rack, currently called Outpost in the app. This repo holds both the frontend and the backend, as npm workspaces.
+A dashboard for a home server rack. This repo holds both the frontend and the backend, as npm workspaces.
 
 | Folder | |
 | --- | --- |
@@ -22,7 +22,7 @@ npm install
 | `npm run build` | Build the frontend into `apps/web/dist` |
 | `npm run lint` | Lint the frontend |
 
-To use your local backend, start the frontend with `OUTPOST_BACKEND=http://localhost:4456 npm run dev:web`. The backend targets Linux.
+To use your local backend, start the frontend with `CARRIER_BACKEND=http://localhost:4456 npm run dev:web`. The backend targets Linux.
 
 To add a dependency to one app: `npm install <package> --workspace apps/web`.
 
@@ -31,6 +31,6 @@ To add a dependency to one app: `npm install <package> --workspace apps/web`.
 Both images build from the repo root:
 
 ```sh
-docker build -f apps/web/Dockerfile -t outpost-frontend .
-docker build -f apps/server/Dockerfile -t outpost-backend .
+docker build -f apps/web/Dockerfile -t carrier-frontend .
+docker build -f apps/server/Dockerfile -t carrier-backend .
 ```

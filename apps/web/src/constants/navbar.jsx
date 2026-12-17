@@ -6,8 +6,8 @@ import UpdateNotice, {REFRESH_EVENT} from "./update-notice.jsx";
 import {can, canSeeServers} from "../scripts/access.js";
 import {apiFetch} from "../scripts/api.js";
 
-const VERSION = import.meta.env.VITE_OUTPOST_VERSION
-const BUILT = new Date(import.meta.env.VITE_OUTPOST_BUILT).toLocaleString(undefined, {
+const VERSION = import.meta.env.VITE_CARRIER_VERSION
+const BUILT = new Date(import.meta.env.VITE_CARRIER_BUILT).toLocaleString(undefined, {
     month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
 })
 
@@ -22,7 +22,7 @@ const LINKS = [
 const HM = {hour: '2-digit', minute: '2-digit'}
 const ms = (date) => date.getSeconds() * 1000 + date.getMilliseconds()
 
-// The Outpost server's clock: { skew (server ms - this device's ms), offsetMinutes, zone },
+// The Carrier server's clock: { skew (server ms - this device's ms), offsetMinutes, zone },
 // or null until known (or if the backend is too old to have /time).
 function useServerTime() {
     const [server, setServer] = useState(null)
@@ -54,7 +54,7 @@ function formatOffset(minutes) {
     return `UTC${sign}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`
 }
 
-// This device's time and the Outpost server's, HH:MM each. Wakes on the next
+// This device's time and the Carrier server's, HH:MM each. Wakes on the next
 // minute change of either.
 function Clock() {
     const server = useServerTime()
@@ -76,7 +76,7 @@ function Clock() {
 
     // The server's wall-clock time: its clock shifted into its timezone, shown as UTC.
     const serverWall = server && new Date(now.getTime() + server.skew + server.offsetMinutes * 60_000)
-    const serverTitle = server && `Outpost server time (${[server.zone, formatOffset(server.offsetMinutes)].filter(Boolean).join(', ')})`
+    const serverTitle = server && `Carrier server time (${[server.zone, formatOffset(server.offsetMinutes)].filter(Boolean).join(', ')})`
 
     return (
         <div className={'navbar-clock'}>
@@ -120,8 +120,8 @@ function Navbar({user, onSignOut, onRefresh, refreshing}) {
             <div className={'navbar-inner'}>
                 <div className={'navbar-brand'}>
                     <Logo/>
-                    <span>OUTPOST</span>
-                    {VERSION && <span className={'navbar-version'} title={`Outpost v${VERSION}, built ${BUILT}`}>v{VERSION}</span>}
+                    <span>CARRIER</span>
+                    {VERSION && <span className={'navbar-version'} title={`Carrier v${VERSION}, built ${BUILT}`}>v{VERSION}</span>}
                 </div>
 
                 <nav className={'navbar-links'}>

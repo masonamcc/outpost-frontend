@@ -12,9 +12,18 @@ const { actions, ActionError } = require('./actions');
 const Database = require('better-sqlite3');
 
 // ---------- Persistent storage ----------
-// Lives in the same data directory as the accounts (OUTPOST_DATA_DIR, mounted
+// Lives in the same data directory as the accounts (CARRIER_DATA_DIR, mounted
 // as a volume by the installer), so saved data survives container updates.
-const db = new Database(join(auth.DATA_DIR, 'outpost.db'));
+const dbFile = join(auth.DATA_DIR, 'carrier.db');
+// Databases from before the rename to Carrier. The main file goes last, so an
+// interrupted rename is picked up again on the next start.
+if (!fs.existsSync(dbFile)) {
+    for (const suffix of ['-wal', '-shm', '']) {
+        const oldFile = join(auth.DATA_DIR, `outpost.db${suffix}`);
+        if (fs.existsSync(oldFile)) fs.renameSync(oldFile, dbFile + suffix);
+    }
+}
+const db = new Database(dbFile);
 db.pragma('journal_mode = WAL');
 db.exec(`
     CREATE TABLE IF NOT EXISTS kv (

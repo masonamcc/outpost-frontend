@@ -1,8 +1,8 @@
-# Outpost — frontend
+# Carrier — frontend
 
-Outpost is a dashboard for a home server rack. It shows the host's stats and keeps a list of saved servers and devices. From it you can wake devices on your network and run scripts on other machines. It is designed to work on a desktop browser, a phone, and a small wide screen mounted in the rack (1200×400).
+Carrier is a dashboard for a home server rack. It shows the host's stats and keeps a list of saved servers and devices. From it you can wake devices on your network and run scripts on other machines. It is designed to work on a desktop browser, a phone, and a small wide screen mounted in the rack (1200×400).
 
-This folder is the React web app. The backend that runs commands on the host is in [`apps/server`](../server). Outpost targets Linux hosts.
+This folder is the React web app. The backend that runs commands on the host is in [`apps/server`](../server). Carrier targets Linux hosts.
 
 ## Features
 
@@ -28,7 +28,7 @@ This folder is the React web app. The backend that runs commands on the host is 
   - The SSH login is kept in memory only while the page is open.
 - **Settings**: shows your account details. Admins also manage users and groups here (see below).
 - **Updates**: when a new version is published, an update button appears in the navbar. Clicking it pulls and restarts both containers.
-- **Terminal panel**: shows the raw output of everything Outpost runs, with a tab for each open SSH session.
+- **Terminal panel**: shows the raw output of everything Carrier runs, with a tab for each open SSH session.
 
 ## Users, groups and access
 
@@ -71,7 +71,7 @@ browser ──> frontend container (nginx) ──/api/*──> backend container
   - In development, Vite does the same (`vite.config.js`).
 - Because the frontend never needs to know the backend's address, more than one copy can run side by side on different ports.
 - Command output is streamed back as plain text, ending with `[exit code: N]`.
-- Signing in returns a token, which is stored in `localStorage` (`outpost-token`) and sent as a Bearer header.
+- Signing in returns a token, which is stored in `localStorage` (`carrier-token`) and sent as a Bearer header.
 
 ## Development
 
@@ -86,7 +86,7 @@ npm run build      # outputs to dist/
 By default, the dev server forwards `/api` to the backend at `hostIp:backendPort` from `config.json`. To use a backend running on your own machine instead:
 
 ```sh
-OUTPOST_BACKEND=http://localhost:4456 npm run dev
+CARRIER_BACKEND=http://localhost:4456 npm run dev
 ```
 
 The version shown in the navbar comes from `package.json`.
@@ -101,7 +101,7 @@ The version shown in the navbar comes from `package.json`.
 
 ```sh
 # from the repo root
-docker build -f apps/web/Dockerfile -t outpost-frontend .
+docker build -f apps/web/Dockerfile -t carrier-frontend .
 ```
 
 The frontend container expects a backend container named `backend` on the same Docker network.

@@ -6,7 +6,7 @@ function Brand() {
     return (
         <div className={'auth-brand'}>
             <Logo size={26}/>
-            <span>OUTPOST</span>
+            <span>CARRIER</span>
         </div>
     )
 }
@@ -29,7 +29,7 @@ function Login({onSignedIn}) {
             .then(status => setSetupRequired(status.setupRequired))
             .catch(e => {
                 console.error('getAuthStatus error', e)
-                setLoadError("Can't reach the Outpost backend. Make sure it's running.")
+                setLoadError("Can't reach the Carrier backend. Make sure it's running.")
             })
     }
 
@@ -87,10 +87,10 @@ function Login({onSignedIn}) {
             <form className={'card auth-card'} onSubmit={handleSubmit}>
                 <Brand/>
                 <div className={'auth-heading'}>
-                    <h1>{setupRequired ? 'Set up Outpost' : 'Welcome back'}</h1>
+                    <h1>{setupRequired ? 'Set up Carrier' : 'Welcome back'}</h1>
                     <p>
                         {setupRequired
-                            ? 'Create the account you will use to sign in to Outpost.'
+                            ? 'Create the account you will use to sign in to Carrier.'
                             : 'Sign in to manage your server.'}
                     </p>
                 </div>
@@ -111,7 +111,7 @@ function Login({onSignedIn}) {
                         />
                         <small className={'auth-hint'}>
                             Shown at the end of the install. To see it again, run{' '}
-                            <code>sudo cat /opt/outpost/data/setup-code</code> on the server.
+                            <code>sudo cat /opt/carrier/data/setup-code</code> on the server.
                         </small>
                     </label>
                 )}

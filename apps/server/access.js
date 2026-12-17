@@ -36,7 +36,7 @@ const FEATURES = [
     { key: 'files', label: 'Browse files', description: 'Browse, view and download files on saved servers (with their own SSH login).' },
     { key: 'filesWrite', label: 'Upload, copy, move and delete files', description: 'Upload files to saved servers, and copy, move and delete files and folders on and between them. Needs Browse files too.' },
     { key: 'mount', label: 'Mount NAS', description: 'Use the Mount NAS tool.' },
-    { key: 'updates', label: 'Install updates', description: 'Install new versions of Outpost.' },
+    { key: 'updates', label: 'Install updates', description: 'Install new versions of Carrier.' },
 ];
 const FEATURE_KEYS = FEATURES.map(f => f.key);
 
@@ -291,7 +291,7 @@ router.patch('/users/:username', async (req, res) => {
     if (cleaned) {
         const wasAdmin = (user.groups || []).includes(ADMIN_GROUP);
         if (wasAdmin && !cleaned.groups.includes(ADMIN_GROUP) && adminCount(users) <= 1) {
-            return res.status(400).json({ error: 'Outpost needs at least one admin. Make someone else an admin first.' });
+            return res.status(400).json({ error: 'Carrier needs at least one admin. Make someone else an admin first.' });
         }
         user.groups = cleaned.groups;
     }
@@ -318,7 +318,7 @@ router.delete('/users/:username', (req, res) => {
         return res.status(400).json({ error: "You can't delete your own account." });
     }
     if ((user.groups || []).includes(ADMIN_GROUP) && adminCount(users) <= 1) {
-        return res.status(400).json({ error: 'Outpost needs at least one admin.' });
+        return res.status(400).json({ error: 'Carrier needs at least one admin.' });
     }
     auth.saveUsers(users.filter(u => u !== user));
     console.log(`${req.user.username} deleted account '${user.username}'`);

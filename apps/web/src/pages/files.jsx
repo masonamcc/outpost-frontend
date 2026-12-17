@@ -13,7 +13,7 @@ import {Check, ConfirmModal, PasswordInput} from "./user-admin.jsx";
 // Explorer view on the Servers page, which keeps its own ?view= in the URL. SSH logins are kept in
 // memory per server until the page is left; they're never saved.
 
-const HIDDEN_KEY = 'outpost-files-show-hidden'
+const HIDDEN_KEY = 'carrier-files-show-hidden'
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|svg|bmp|ico|avif)$/i
 const MAX_IMAGE_PREVIEW = 20 * 1024 * 1024
 const PLACES = [
@@ -288,7 +288,7 @@ function FileViewer({login: initialLogin, files, startPath, thumbs, onClose}) {
 
 // ---------- thumbnails ----------
 
-const VIEW_KEY = 'outpost-files-view'
+const VIEW_KEY = 'carrier-files-view'
 const VIEWS = [
     {key: 'list', label: 'List', title: 'Details list'},
     {key: 'small', label: 'S', title: 'Small thumbnails'},
@@ -646,7 +646,7 @@ export default function Files({user, components}) {
 
     // What to do next with the clipboard, where the page is now (null: paste can go ahead).
     function pasteHint() {
-        if (!sessions[clipboard.ip]) return `You've logged out of ${clipboard.serverName}. Log in to it again so Outpost can read the files.`
+        if (!sessions[clipboard.ip]) return `You've logged out of ${clipboard.serverName}. Log in to it again so Carrier can read the files.`
         if (!server) return `Next: pick the server to put ${them} on, from the Servers list.`
         if (!session) return `Next: log in to ${serverName}, then open the folder to put ${them} in.`
         if (!current) return 'Opening this folder…'

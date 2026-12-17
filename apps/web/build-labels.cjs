@@ -1,4 +1,4 @@
-// Image labels that let a running Outpost show what changed in a newer image
+// Image labels that let a running Carrier show what changed in a newer image
 // (read by the backend's updates.js): version, git revision, build time, the
 // recent commit list, and whether the build had uncommitted changes.
 //
@@ -45,9 +45,9 @@ function buildLabels() {
         'org.opencontainers.image.version': version || '',
         'org.opencontainers.image.revision': git(['rev-parse', 'HEAD']),
         'org.opencontainers.image.created': new Date().toISOString(),
-        'io.outpost.changelog': JSON.stringify(changelog),
-        'io.outpost.dirty': String(uncommitted.length > 0),
-        'io.outpost.uncommitted': JSON.stringify(uncommitted.slice(0, MAX_FILES)),
+        'io.carrier.changelog': JSON.stringify(changelog),
+        'io.carrier.dirty': String(uncommitted.length > 0),
+        'io.carrier.uncommitted': JSON.stringify(uncommitted.slice(0, MAX_FILES)),
     };
 }
 

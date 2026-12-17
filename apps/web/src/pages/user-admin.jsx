@@ -498,7 +498,7 @@ export function ServerAccessPanel({refreshUser}) {
     if (!Array.isArray(groupData.servers)) {
         return (
             <p className={'auth-error'}>
-                The Outpost backend doesn't support server access yet. Deploy the latest backend, then come back here.
+                The Carrier backend doesn't support server access yet. Deploy the latest backend, then come back here.
             </p>
         )
     }
@@ -626,7 +626,7 @@ export default function UserAdmin({user, refreshUser}) {
                 <div className={'card-row'}>
                     <div>
                         <h2 className={'card-title'}>Users</h2>
-                        <p className={'stat-detail'}>People who can sign in to Outpost, and the groups they're in.</p>
+                        <p className={'stat-detail'}>People who can sign in to Carrier, and the groups they're in.</p>
                     </div>
                     {!addingUser && <button className={'btn-primary'} onClick={() => setAddingUser(true)}>Add user</button>}
                 </div>

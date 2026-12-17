@@ -39,9 +39,9 @@ export function uploadFile(login, dir, file, onProgress) {
         const token = getToken()
         if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
         xhr.setRequestHeader('Content-Type', 'application/octet-stream')
-        xhr.setRequestHeader('X-Outpost-Upload', btoa(binary))
+        xhr.setRequestHeader('X-Carrier-Upload', btoa(binary))
         xhr.upload.onprogress = (e) => onProgress?.(e.loaded)
-        xhr.onerror = () => reject(new Error(`Couldn't upload ${file.name}: the connection to Outpost dropped.`))
+        xhr.onerror = () => reject(new Error(`Couldn't upload ${file.name}: the connection to Carrier dropped.`))
         xhr.onabort = () => reject(Object.assign(new Error('Upload cancelled.'), {cancelled: true}))
         xhr.onload = () => {
             let data = {}
@@ -52,7 +52,7 @@ export function uploadFile(login, dir, file, onProgress) {
                 const reason = sshLoginError(data.output, data.exitCode)
                 return reject(Object.assign(new Error(reason || [data.error, data.output].filter(Boolean).join(' ')), {loginFailed: true}))
             }
-            if (xhr.status === 413) return reject(new Error(`${file.name} is too big for the proxy in front of Outpost.`))
+            if (xhr.status === 413) return reject(new Error(`${file.name} is too big for the proxy in front of Carrier.`))
             reject(Object.assign(new Error(data.error || `Couldn't upload ${file.name} (HTTP ${xhr.status})`), {exists: xhr.status === 409}))
         }
         xhr.send(file)

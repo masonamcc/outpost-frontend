@@ -1,4 +1,4 @@
-// Outpost mark: a flag on a pole. Uses currentColor so CSS controls the color.
+// Carrier mark: a flag on a pole. Uses currentColor so CSS controls the color.
 function Logo({size = 22}) {
     return (
         <svg

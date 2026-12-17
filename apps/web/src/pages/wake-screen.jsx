@@ -158,7 +158,7 @@ export default function WakeScreen({user, components, setComponents, hostIp, han
                 'bad')
         } catch (err) {
             console.error(err)
-            setMessage(keyOf(device), "Couldn't send the wake packet. Is the Outpost backend running?", 'bad')
+            setMessage(keyOf(device), "Couldn't send the wake packet. Is the Carrier backend running?", 'bad')
         } finally {
             if (mounted.current) setBusyFor(keyOf(device), null)
         }
@@ -206,7 +206,7 @@ export default function WakeScreen({user, components, setComponents, hostIp, han
             setMessage(keyOf(device), text, kind)
         } catch (err) {
             console.error(err)
-            setMessage(keyOf(device), "Couldn't run the check. Is the Outpost backend running?", 'bad')
+            setMessage(keyOf(device), "Couldn't run the check. Is the Carrier backend running?", 'bad')
         } finally {
             if (mounted.current) setBusyFor(keyOf(device), null)
         }
@@ -322,10 +322,10 @@ export default function WakeScreen({user, components, setComponents, hostIp, han
                         </div>
                         <p className={'stat-detail'}>
                             {login.mode === 'enable'
-                                ? <>Outpost logs in over SSH and runs <span className={'mono'}>ethtool -s &lt;card&gt; wol g</span>, then
+                                ? <>Carrier logs in over SSH and runs <span className={'mono'}>ethtool -s &lt;card&gt; wol g</span>, then
                                     saves the setting so it stays on after a reboot (in NetworkManager, or with a small
-                                    outpost-wol service). It installs ethtool if it's missing.</>
-                                : <>Outpost logs in over SSH and reads the network card's setting with <span className={'mono'}>ethtool</span>.
+                                    carrier-wol service). It installs ethtool if it's missing.</>
+                                : <>Carrier logs in over SSH and reads the network card's setting with <span className={'mono'}>ethtool</span>.
                                     Nothing is changed.</>}
                             {' '}Use root or a user that can use sudo. The password isn't saved.
                         </p>

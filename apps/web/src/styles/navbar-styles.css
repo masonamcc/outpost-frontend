@@ -106,8 +106,8 @@
     text-transform: uppercase;
 }
 
-/* Phones: brand + actions on top, links on their own row. */
-@media (max-width: 720px) {
+/* Phones and narrow windows: brand + actions on top, links on their own row. */
+@media (max-width: 900px) {
     .navbar-inner {
         flex-wrap: wrap;
         gap: 0.75rem;
@@ -178,7 +178,7 @@
 }
 
 /* Phones: just the dot and "Update". */
-@media (max-width: 720px) {
+@media (max-width: 900px) {
     .update-pill-text {
         font-size: 0;
     }
@@ -220,7 +220,7 @@
     text-transform: uppercase;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
     .navbar-clock {
         padding-left: 0.5rem;
         margin-left: 0;
