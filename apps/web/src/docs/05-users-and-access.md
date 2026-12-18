@@ -1,16 +1,16 @@
 # Users and access
 
-The first account is an admin. Admins manage everyone else in **Settings**.
+The first account is an admin. Admins manage everyone else on the **Users** and **Groups** pages.
 
 ## Add people
 
-1. In **Settings**, create a user and set their password.
+1. On **Users**, add a user and set their password.
 2. Put them into one or more groups.
 3. They sign in at the same `http://<host-ip>:4455`.
 
 ## Groups and features
 
-Each group has a list of features its members can use, set in the feature × group grid. A user in several groups gets everything those groups allow.
+Each group has a list of features its members can use, set in the feature × group grid on **Groups**. A user in several groups gets everything those groups allow.
 
 | Feature | Allows |
 | --- | --- |

@@ -7,6 +7,7 @@ import './styles/theme-studio.css'
 import Home from "./pages/home.jsx";
 import {Navigate, Route, Routes, useLocation} from "react-router";
 import Settings from "./pages/settings.jsx";
+import {GroupsPage, UsersPage} from "./pages/user-admin.jsx";
 import Servers from "./pages/servers.jsx";
 import Scripts from "./pages/scripts.jsx";
 import Navbar from "./constants/navbar.jsx";
@@ -259,7 +260,9 @@ function Dashboard({user, refreshUser}) {
         <div className={'workspace-main'}>
           <Routes>
             <Route path="/" element={<Home {...shared}/>} />
-            <Route path="/settings" element={<Settings user={user} refreshUser={refreshUser} onSignOut={signOut} appendTerminal={appendTerminal}/>} />
+            <Route path="/users" element={user.isAdmin ? <UsersPage user={user} refreshUser={refreshUser}/> : <NoAccess/>} />
+            <Route path="/groups" element={user.isAdmin ? <GroupsPage refreshUser={refreshUser}/> : <NoAccess/>} />
+            <Route path="/settings" element={<Settings user={user} onSignOut={signOut}/>} />
             <Route path="/servers" element={canSeeServers(user) ? <Servers hostIp={hostIp} refreshUser={refreshUser} {...shared}/> : <NoAccess/>} />
             <Route path="/scripts" element={can(user, 'scripts', 'scriptsEdit') ? <Scripts {...shared}/> : <NoAccess/>} />
             {/* Files moved into Servers as the File explorer view. */}

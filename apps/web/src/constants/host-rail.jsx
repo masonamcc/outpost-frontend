@@ -8,6 +8,8 @@ const PAGES = {
     '/': {eyebrow: 'Overview', title: 'Home'},
     '/servers': {eyebrow: 'Infrastructure', title: 'Servers'},
     '/scripts': {eyebrow: 'Automation', title: 'Scripts'},
+    '/users': {eyebrow: 'Administration', title: 'Users'},
+    '/groups': {eyebrow: 'Administration', title: 'Groups'},
     '/settings': {eyebrow: 'Preferences', title: 'Settings'},
 }
 

@@ -596,6 +596,15 @@
         font-size: 0.8rem;
     }
 
+    /* Fullscreen and Refresh share a row. */
+    :root[data-theme^='studio'] .navbar-actions > .navbar-fullscreen {
+        grid-column: 1;
+    }
+
+    :root[data-theme^='studio'] .navbar-actions > .navbar-fullscreen + button {
+        grid-column: 2;
+    }
+
     :root[data-theme^='studio'] .navbar-clock {
         margin-bottom: 0.3rem;
         padding: 0.4rem 0.6rem;

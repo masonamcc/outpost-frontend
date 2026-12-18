@@ -5,8 +5,8 @@ import {
     createGroup, createUser, deleteGroup, deleteUser, listGroups, listUsers, updateGroup, updateUser,
 } from "../scripts/admin-scripts.js";
 
-// Settings for admins: accounts, the groups they're in, and which features
-// each group can use. The backend enforces all of this (access.js); this is
+// The Users and Groups pages, for admins: accounts, the groups they're in,
+// and which features each group can use. The backend enforces all of this (access.js); this is
 // just the editor.
 
 const ADMIN_GROUP = 'admins'
@@ -507,7 +507,7 @@ export function ServerAccessPanel({refreshUser}) {
         <div className={'flex-column gap-1 fade-in'}>
             <p className={'stat-detail'}>
                 Pick which saved servers each group can use. People in more than one group can use every server
-                their groups allow. Groups and their members are managed in Settings.
+                their groups allow. Groups and their features are managed on the Groups page, members on the Users page.
             </p>
             <NewGroupTool onCreated={reload}/>
             <ServerAccess servers={groupData.servers || []} groups={groupData.groups}
@@ -517,8 +517,8 @@ export function ServerAccessPanel({refreshUser}) {
 }
 
 // "New group" on the Server access view. The group starts with no servers
-// and no features: tick its servers in the table, and its features and
-// members in Settings.
+// and no features: tick its servers in the table, its features on the Groups
+// page and its members on the Users page.
 function NewGroupTool({onCreated}) {
     const [adding, setAdding] = useState(false)
     const [name, setName] = useState('')
@@ -568,7 +568,7 @@ function NewGroupTool({onCreated}) {
                         New Group
                       </button>}
                 <span className={'server-toolbar-summary'}>
-                    {adding ? 'Starts with no servers; tick them below.' : 'Features and members are set in Settings.'}
+                    {adding ? 'Starts with no servers; tick them below.' : 'Features are set on the Groups page, members on the Users page.'}
                 </span>
             </div>
             {error && <p className={'auth-error'}>{error}</p>}
@@ -576,14 +576,14 @@ function NewGroupTool({onCreated}) {
     )
 }
 
-// ---------- page section ----------
+// ---------- pages ----------
 
-export default function UserAdmin({user, refreshUser}) {
+// The accounts and groups, for the Users and Groups pages (admins only).
+// Loads once when the page opens; `reload` re-reads both after a change.
+function useAdminData() {
     const [users, setUsers] = useState(null)
     const [groupData, setGroupData] = useState(null)
     const [error, setError] = useState('')
-    const [addingUser, setAddingUser] = useState(false)
-    const [confirm, setConfirm] = useState(null) // {kind: 'user' | 'group', target}
 
     async function reload() {
         try {
@@ -596,7 +596,6 @@ export default function UserAdmin({user, refreshUser}) {
         }
     }
 
-    // Loads once when Settings opens.
     useEffect(() => {
         Promise.all([listUsers(), listGroups()])
             .then(([u, g]) => {
@@ -606,22 +605,32 @@ export default function UserAdmin({user, refreshUser}) {
             .catch(err => setError(err.message))
     }, [])
 
+    return {users, groupData, error, reload}
+}
+
+// Shown while the data loads, or if it couldn't.
+function AdminDataStatus({error, what}) {
+    if (error) return <div className={'card'}><p className={'auth-error'}>Couldn't load {what}: {error}</p></div>
+    return <div className={'card'}><span className={'skeleton'}/></div>
+}
+
+// The Users page: accounts, their passwords and the groups they're in.
+export function UsersPage({user, refreshUser}) {
+    const {users, groupData, error, reload} = useAdminData()
+    const [addingUser, setAddingUser] = useState(false)
+    const [deleting, setDeleting] = useState(null) // the account to confirm deleting
+
     async function afterUserChange({self} = {}) {
         await reload()
         if (self) await refreshUser()
     }
 
-    if (error && !users) {
-        return <div className={'card'}><p className={'auth-error'}>Couldn't load users: {error}</p></div>
-    }
-    if (!users || !groupData) {
-        return <div className={'card'}><span className={'skeleton'}/></div>
-    }
+    if (!users || !groupData) return <div className={'page'}><AdminDataStatus error={error} what={'users'}/></div>
 
     const groups = groupData.groups
 
     return (
-        <>
+        <div className={'page'}>
             <div className={'card flex-column gap-1'}>
                 <div className={'card-row'}>
                     <div>
@@ -640,38 +649,50 @@ export default function UserAdmin({user, refreshUser}) {
                     {users.map(account => (
                         <UserRow key={account.username} account={account} me={user} groups={groups}
                                  onChanged={afterUserChange}
-                                 onDelete={(target) => setConfirm({kind: 'user', target})}/>
+                                 onDelete={setDeleting}/>
                     ))}
                 </div>
             </div>
 
+            {deleting &&
+                <ConfirmModal title={`Delete ${deleting.username}?`} confirmLabel={'Delete'}
+                              onCancel={() => setDeleting(null)}
+                              onConfirm={async () => { await deleteUser(deleting.username); setDeleting(null); await reload() }}>
+                    <p>They'll be signed out and won't be able to sign in again. This can't be undone.</p>
+                </ConfirmModal>}
+        </div>
+    )
+}
+
+// The Groups page: the groups and which features each one can use.
+export function GroupsPage({refreshUser}) {
+    const {groupData, error, reload} = useAdminData()
+    const [deleting, setDeleting] = useState(null) // the group to confirm deleting
+
+    if (!groupData) return <div className={'page'}><AdminDataStatus error={error} what={'groups'}/></div>
+
+    return (
+        <div className={'page'}>
             <div className={'card flex-column gap-1'}>
                 <div>
                     <h2 className={'card-title'}>Groups &amp; access</h2>
                     <p className={'stat-detail'}>Pick which features each group can use. People in more than one group get everything their groups allow.</p>
                 </div>
-                <GroupAccess features={groupData.features} groups={groups}
+                <GroupAccess features={groupData.features} groups={groupData.groups}
                              onChanged={async () => { await reload(); await refreshUser() }}
-                             onDeleteGroup={(target) => setConfirm({kind: 'group', target})}/>
+                             onDeleteGroup={setDeleting}/>
             </div>
 
-            {confirm?.kind === 'user' &&
-                <ConfirmModal title={`Delete ${confirm.target.username}?`} confirmLabel={'Delete'}
-                              onCancel={() => setConfirm(null)}
-                              onConfirm={async () => { await deleteUser(confirm.target.username); setConfirm(null); await reload() }}>
-                    <p>They'll be signed out and won't be able to sign in again. This can't be undone.</p>
-                </ConfirmModal>}
-
-            {confirm?.kind === 'group' &&
-                <ConfirmModal title={`Delete the ${confirm.target.name} group?`} confirmLabel={'Delete group'}
-                              onCancel={() => setConfirm(null)}
-                              onConfirm={async () => { await deleteGroup(confirm.target.id); setConfirm(null); await reload() }}>
+            {deleting &&
+                <ConfirmModal title={`Delete the ${deleting.name} group?`} confirmLabel={'Delete group'}
+                              onCancel={() => setDeleting(null)}
+                              onConfirm={async () => { await deleteGroup(deleting.id); setDeleting(null); await reload() }}>
                     <p>
-                        {confirm.target.members.length
-                            ? `${confirm.target.members.join(', ')} will be taken out of it and lose the features it gave them.`
+                        {deleting.members.length
+                            ? `${deleting.members.join(', ')} will be taken out of it and lose the features it gave them.`
                             : 'No one is in this group.'}
                     </p>
                 </ConfirmModal>}
-        </>
+        </div>
     )
 }

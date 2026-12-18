@@ -28,7 +28,7 @@ The installer:
 
 1. Open `http://<host-ip>:4455` in a browser on the same network.
 2. Enter the setup code, a username and a password.
-3. That first account is an **admin**. Admins can create more accounts in **Settings**.
+3. That first account is an **admin**. Admins can create more accounts on the **Users** page.
 
 Lost the setup code? Until the first account exists, it is kept on the host:
 

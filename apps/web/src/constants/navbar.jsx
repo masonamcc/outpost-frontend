@@ -12,12 +12,16 @@ const BUILT = new Date(import.meta.env.VITE_CARRIER_BUILT).toLocaleString(undefi
     month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
 })
 
+const isAdmin = (user) => !!user?.isAdmin
+
 // `features`: shown only to users with one of them; `show`: a check of its own.
 // `icon` is a TileIcon name, shown in the sidebar (wide windows).
 const LINKS = [
     {to: '/', label: 'Home', icon: 'home', end: true},
     {to: '/servers', label: 'Servers', icon: 'servers', show: canSeeServers},
     {to: '/scripts', label: 'Scripts', icon: 'scripts', features: ['scripts', 'scriptsEdit']},
+    {to: '/users', label: 'Users', icon: 'users', show: isAdmin},
+    {to: '/groups', label: 'Groups', icon: 'groups', show: isAdmin},
     {to: '/settings', label: 'Settings', icon: 'settings'},
 ]
 

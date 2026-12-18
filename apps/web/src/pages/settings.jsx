@@ -1,5 +1,4 @@
 import {useState} from "react";
-import UserAdmin from "./user-admin.jsx";
 import {THEMES, getTheme, setTheme} from "../scripts/theme.js";
 
 // Kept per browser, not per account.
@@ -32,7 +31,8 @@ function Appearance() {
     )
 }
 
-function Settings({user, refreshUser, onSignOut}) {
+// Users and groups have pages of their own (user-admin.jsx).
+function Settings({user, onSignOut}) {
 
     return (
         <div className={'page'}>
@@ -48,8 +48,6 @@ function Settings({user, refreshUser, onSignOut}) {
             </div>
 
             <Appearance/>
-
-            {user.isAdmin && <UserAdmin user={user} refreshUser={refreshUser}/>}
         </div>
     )
 }

@@ -27,7 +27,7 @@ Everything Carrier runs also shows up in the **Terminal** panel, on the right ed
 
 ## Locked out of sign-in
 
-Ten wrong passwords from one address within 15 minutes lock that address out. Wait 15 minutes and try again. Another admin can reset your password in **Settings**.
+Ten wrong passwords from one address within 15 minutes lock that address out. Wait 15 minutes and try again. Another admin can reset your password on the **Users** page.
 
 ## Stats show nothing
 
