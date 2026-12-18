@@ -4,7 +4,7 @@
     flex-shrink: 0;
     height: 7px;
     width: 7px;
-    border-radius: 0;
+    border-radius: 50%;
 }
 
 .success-indicator {

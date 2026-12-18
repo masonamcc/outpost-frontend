@@ -21,9 +21,8 @@
     align-items: center;
     gap: 0.5rem;
     color: var(--text-h);
-    font-family: var(--mono);
     font-weight: 700;
-    letter-spacing: 0.2em;
+    letter-spacing: 0.08em;
     font-size: 0.85rem;
 }
 
@@ -48,34 +47,27 @@
     flex: 1;
 }
 
-/* Tabs: mono caps; the active one gets an accent bar along the bottom. */
+/* Tabs. theme-studio.css gives them their look. */
 .nav-link {
     padding: 0.4rem 0.8rem;
-    border-radius: 0;
     color: var(--muted);
     text-decoration: none;
-    font-family: var(--mono);
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    box-shadow: inset 0 -2px 0 transparent;
-    transition: color 0.12s, box-shadow 0.12s;
+    font-size: 0.875rem;
+    font-weight: 500;
+    letter-spacing: 0;
 }
 
-/* Shown only by themes with a sidebar (theme-studio.css). */
+/* Shown only in the sidebar (wide windows, theme-studio.css). */
 .nav-link-icon {
     display: none;
 }
 
 .nav-link:hover {
     color: var(--text-h);
-    box-shadow: inset 0 -2px 0 var(--border-strong);
 }
 
 .nav-link.active {
     color: var(--accent);
-    box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 .navbar-actions {
@@ -101,11 +93,9 @@
     justify-content: center;
     width: 1.75rem;
     height: 1.75rem;
-    border: 1px solid var(--accent-border);
-    border-radius: var(--radius-sm);
+    border-radius: 50%;
     background: var(--accent-bg);
     color: var(--accent);
-    font-family: var(--mono);
     font-size: 0.75rem;
     font-weight: 700;
     text-transform: uppercase;
@@ -168,18 +158,8 @@
 .update-dot {
     width: 6px;
     height: 6px;
+    border-radius: 50%;
     background: var(--accent);
-    animation: update-blink 1.2s steps(1) infinite;
-}
-
-@keyframes update-blink {
-    50% { opacity: 0.2; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .update-dot {
-        animation: none;
-    }
 }
 
 /* Phones: just the dot and "Update". */

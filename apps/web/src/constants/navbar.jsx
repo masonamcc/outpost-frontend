@@ -13,7 +13,7 @@ const BUILT = new Date(import.meta.env.VITE_CARRIER_BUILT).toLocaleString(undefi
 })
 
 // `features`: shown only to users with one of them; `show`: a check of its own.
-// `icon` is a TileIcon name. Only themes with a sidebar (Studio) show it.
+// `icon` is a TileIcon name, shown in the sidebar (wide windows).
 const LINKS = [
     {to: '/', label: 'Home', icon: 'home', end: true},
     {to: '/servers', label: 'Servers', icon: 'servers', show: canSeeServers},

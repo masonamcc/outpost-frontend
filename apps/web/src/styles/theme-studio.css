@@ -1,6 +1,7 @@
 /* ==========================================================================
-   Studio themes: <html data-theme="studio"> and "studio-light"
-   (scripts/theme.js). Both match [data-theme^='studio'].
+   Studio: <html data-theme="studio"> and "studio-light" (scripts/theme.js).
+   Every rule here matches both ([data-theme^='studio']) except the
+   studio-light ones. Studio's dark palette is the base (index.css :root).
 
    A modern product dashboard: Geist type, layered neutral surfaces lit by a
    hairline highlight along their top edge, translucent borders, one blue
@@ -13,58 +14,7 @@
      bottom.
    - 721px and wider: the host rail becomes a header over the page: page
      title and host on one line, the stats as a row of cards under it.
-
-   theme-plain.css has already removed the tactical decorations; this file
-   sets the palette, the shapes and the layout.
    ========================================================================== */
-
-:root[data-theme^='studio'] {
-    --radius: 14px;
-    --radius-sm: 9px;
-
-    --sans: 'Geist Variable', 'Inter', 'Segoe UI Variable Text', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    --mono: 'Geist Mono Variable', 'JetBrains Mono', 'Cascadia Mono', ui-monospace, Consolas, monospace;
-
-    --sidebar-width: 15rem;
-}
-
-:root[data-theme='studio'] {
-    --bg: #09090b;
-    --surface: #111114;
-    --surface-2: #17171b;
-    --surface-hover: #1e1e23;
-    --border: rgba(255, 255, 255, 0.07);
-    --border-strong: rgba(255, 255, 255, 0.12);
-
-    --text: #a1a1aa;
-    --text-h: #f4f4f5;
-    --muted: #71717a;
-
-    --accent-rgb: 92, 190, 255;
-    --accent-hover: #8fd3ff;
-    --accent-bg: rgba(var(--accent-rgb), 0.12);
-    --accent-border: rgba(var(--accent-rgb), 0.4);
-    --success-rgb: 52, 211, 153;
-    --success: rgb(var(--success-rgb));
-    --success-bg: rgba(var(--success-rgb), 0.1);
-    --warning-rgb: 251, 191, 36;
-    --warning: rgb(var(--warning-rgb));
-    --warning-bg: rgba(var(--warning-rgb), 0.1);
-    --danger-rgb: 248, 92, 99;
-    --danger: rgb(var(--danger-rgb));
-    --danger-bg: rgba(var(--danger-rgb), 0.1);
-
-    --highlight: rgba(255, 255, 255, 0.05);
-    --shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 24px 64px -16px rgba(0, 0, 0, 0.8);
-    --card-shadow: inset 0 1px 0 var(--highlight), 0 1px 2px rgba(0, 0, 0, 0.4);
-    --lift-shadow: inset 0 1px 0 var(--highlight), 0 12px 32px -12px rgba(0, 0, 0, 0.75);
-    --glass: rgba(9, 9, 11, 0.72);
-    --sidebar-bg: rgba(12, 12, 15, 0.82);
-    --well: #0b0b0e;
-    --aurora-a: rgba(var(--accent-rgb), 0.13);
-    --aurora-b: rgba(56, 189, 248, 0.06);
-    --dot-grid: rgba(255, 255, 255, 0.045);
-}
 
 :root[data-theme='studio-light'] {
     --bg: #f6f6f8;
@@ -103,8 +53,25 @@
     --aurora-b: rgba(14, 165, 233, 0.06);
     --dot-grid: rgba(10, 10, 20, 0.06);
 
-    --terminal-bg: #0c0c10;
-    --terminal-text: #e4e4e7;
+    color-scheme: light;
+}
+
+/* The terminal keeps dark colours of its own. */
+:root[data-theme='studio-light'] .terminalOutput {
+    background: #0c0c10;
+}
+
+:root[data-theme='studio-light'] .terminalOutput pre {
+    color: #e4e4e7;
+}
+
+:root[data-theme='studio-light'] .userHostName {
+    color: #42be65;
+}
+
+/* Transparent-image checkerboards, light. */
+:root[data-theme='studio-light'] :is(.file-viewer-image, .files-thumb img) {
+    background-image: repeating-conic-gradient(var(--surface-hover) 0% 25%, var(--surface) 0% 50%);
 }
 
 /* ---------- Page: aurora at the top, a dot grid fading out under it ---------- */
@@ -896,16 +863,9 @@
     }
 }
 
-/* ---------- Fixes ---------- */
+/* ---------- Labels that are lower case in the markup ---------- */
 
-/* Round dots (the plain base's rule for these can't match: a pseudo-element
-   inside :is() is invalid). */
-:root[data-theme^='studio'] .status-badge::before {
-    border-radius: 50%;
-}
-
-/* Some labels are lower case in the markup (other themes set them in caps):
-   capitalize just the first letter. */
+/* Capitalize just the first letter ("home" -> "Home"). */
 :root[data-theme^='studio'] .breadcrumb > span {
     display: inline-block;
 }
@@ -913,12 +873,4 @@
 :root[data-theme^='studio'] .breadcrumb > span::first-letter,
 :root[data-theme^='studio'] .home-grid > * label::first-letter {
     text-transform: uppercase;
-}
-
-/* Dark text on the light blue accent, as in Tactical. theme-plain.css sets
-   white text on primary buttons in light themes, through an :is() that takes
-   its strongest selector's weight; these match it and come later. */
-:root[data-theme='studio-light'] button.btn-primary,
-:root[data-theme='studio-light'] button.btn-primary:hover:not(:disabled) {
-    color: #09090b;
 }
