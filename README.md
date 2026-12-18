@@ -1,13 +1,60 @@
-# Carrier
+<p align="center">
+  <img src="apps/web/public/icon-512.png" alt="Carrier" width="120" height="120">
+</p>
 
-A dashboard for a home server rack. This repo holds both the frontend and the backend, as npm workspaces.
+<h1 align="center">Carrier</h1>
+
+<p align="center">
+  <strong>The control panel for your home server rack.</strong><br>
+  Watch the host, wake your machines, and run scripts on them, from one dashboard.
+</p>
+
+<p align="center">
+  <img alt="Version" src="https://img.shields.io/github/package-json/v/sysarca/carrier?filename=apps%2Fweb%2Fpackage.json&label=version&color=5cbeff&labelColor=17171b">
+  <img alt="Runs on Linux" src="https://img.shields.io/badge/runs%20on-Linux-5cbeff?labelColor=17171b">
+  <img alt="Docker" src="https://img.shields.io/badge/ships%20as-Docker-5cbeff?labelColor=17171b">
+  <a href="https://steadrig.com"><img alt="Racks from Steadrig" src="https://img.shields.io/badge/racks-steadrig.com-5cbeff?labelColor=17171b"></a>
+</p>
+
+---
+
+## ⚡ Install in one line
+
+On the Linux machine that should run Carrier:
+
+```sh
+curl -fsSL https://api.rackie.io/install-carrier.sh | bash
+```
+
+Then open `http://<server>:4455` and enter the **setup code** the installer prints. That first account is an admin. Run the same line again any time to update; your accounts and data are kept.
+
+> 🗄️ **Want a rack that's ready to go?** [**Steadrig**](https://steadrig.com) sells pre-made server racks, built and ready for Carrier.
+
+## ✨ What it does
+
+| | |
+| --- | --- |
+| 📊 **Live host stats** | CPU, memory, disk and containers at a glance, refreshed as you watch. |
+| 🔎 **Network discovery** | Finds the devices on your network and lets you save them as servers. |
+| 🔌 **Wake-on-LAN** | Power up sleeping machines with one tap. |
+| 🖥️ **SSH scripts & files** | Run saved scripts and browse files on any server, with output streamed live. |
+| 👥 **Users & groups** | Give each person an account and choose what each group can use. |
+| 🔄 **One-click updates** | Carrier tells you when a new version is out, shows what changed, and updates itself. |
+| 📱 **Any screen** | Desktop, phone, and a dedicated layout for a 1200×400 rack-mounted display. |
+| 🌗 **Dark & light** | Studio and Studio Light appearances. |
+
+Full guides are built into the app under **Help**, and live in [`apps/web/src/docs`](apps/web/src/docs).
+
+## 🧱 How it's built
+
+This repo holds both halves of Carrier, as npm workspaces:
 
 | Folder | |
 | --- | --- |
-| [`apps/web`](apps/web) | React/Vite frontend |
-| [`apps/server`](apps/server) | Express backend |
+| [`apps/web`](apps/web) | React/Vite frontend, published on port 4455 |
+| [`apps/server`](apps/server) | Express backend, reachable only through the frontend ([details](apps/server/README.md)) |
 
-## Development
+## 🛠️ Development
 
 You need Node 24. Install once, from the repo root:
 
@@ -26,7 +73,7 @@ To use your local backend, start the frontend with `CARRIER_BACKEND=http://local
 
 To add a dependency to one app: `npm install <package> --workspace apps/web`.
 
-## Docker images
+### Docker images
 
 Both images build from the repo root:
 
@@ -34,3 +81,9 @@ Both images build from the repo root:
 docker build -f apps/web/Dockerfile -t carrier-frontend .
 docker build -f apps/server/Dockerfile -t carrier-backend .
 ```
+
+---
+
+<p align="center">
+  <sub>Need the hardware too? Pre-made server racks at <a href="https://steadrig.com">steadrig.com</a>.</sub>
+</p>
