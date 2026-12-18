@@ -45,7 +45,7 @@ const shq = (value) => `'${String(value).replace(/'/g, `'\\''`)}'`;
 
 // ---------- Docker Hub ----------
 
-// "masonamcc/carrier-frontend:latest" -> {repo, tag}. Only Docker Hub images.
+// "sysarca/carrier-frontend:latest" -> {repo, tag}. Only Docker Hub images.
 function parseImageRef(ref) {
     let name = String(ref || '');
     if (name.includes('@')) return null; // pinned by digest: nothing to update
