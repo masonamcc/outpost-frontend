@@ -1,5 +1,7 @@
 import {useState} from "react";
 import {THEMES, getTheme, setTheme} from "../scripts/theme.js";
+import {signOutEverywhere} from "../scripts/api.js";
+import {ConfirmModal} from "./user-admin.jsx";
 
 // Kept per browser, not per account.
 function Appearance() {
@@ -33,6 +35,7 @@ function Appearance() {
 
 // Users and groups have pages of their own (user-admin.jsx).
 function Settings({user, onSignOut}) {
+    const [confirmingSignOut, setConfirmingSignOut] = useState(false)
 
     return (
         <div className={'page'}>
@@ -44,10 +47,20 @@ function Settings({user, onSignOut}) {
                         {user.groups.length ? `Groups: ${user.groups.join(', ')}` : "You're not in any groups yet. Ask an admin for access."}
                     </p>
                 </div>
-                <button onClick={onSignOut}>Sign out</button>
+                <div className={'flex gap-half'}>
+                    <button onClick={() => setConfirmingSignOut(true)}>Sign out everywhere</button>
+                    <button onClick={onSignOut}>Sign out</button>
+                </div>
             </div>
 
             <Appearance/>
+
+            {confirmingSignOut &&
+                <ConfirmModal title={'Sign out everywhere?'} confirmLabel={'Sign out everywhere'}
+                              onCancel={() => setConfirmingSignOut(false)}
+                              onConfirm={signOutEverywhere}>
+                    <p>Every browser and device signed in as {user.username}, this one included, will need to sign in again.</p>
+                </ConfirmModal>}
         </div>
     )
 }

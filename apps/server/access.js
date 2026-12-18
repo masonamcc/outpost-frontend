@@ -259,7 +259,9 @@ router.post('/users', async (req, res) => {
     if (auth.findUser(users, username)) {
         return res.status(409).json({ error: `There's already an account called ${username}.` });
     }
-    const user = { username, passwordHash, groups: cleaned.groups, createdAt: new Date().toISOString(), createdBy: req.user.username };
+    // sessionsValidAfter: tokens from a deleted account with the same name
+    // don't work for this one.
+    const user = { username, passwordHash, groups: cleaned.groups, createdAt: new Date().toISOString(), createdBy: req.user.username, sessionsValidAfter: Date.now() };
     users.push(user);
     auth.saveUsers(users);
     console.log(`${req.user.username} created account '${username}'`);
@@ -308,6 +310,15 @@ router.patch('/users/:username', async (req, res) => {
     auth.saveUsers(users);
     console.log(`${req.user.username} updated account '${user.username}'${passwordHash ? ' (new password)' : ''}`);
     res.json({ ...publicUser(user), ...(token ? { token } : {}) });
+});
+
+// Signs the account out everywhere, without changing its password.
+router.post('/users/:username/revoke-sessions', (req, res) => {
+    const user = auth.findUser(auth.loadUsers(), req.params.username);
+    if (!user) return res.status(404).json({ error: 'No such account.' });
+    auth.revokeSessions(user.username);
+    console.log(`${req.user.username} signed '${user.username}' out everywhere`);
+    res.json(publicUser(user));
 });
 
 router.delete('/users/:username', (req, res) => {

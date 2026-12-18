@@ -16,6 +16,8 @@ export const createUser = (user) => request('POST', '/users', user)
 // changes: { password?, groups? }
 export const updateUser = (username, changes) => request('PATCH', `/users/${encodeURIComponent(username)}`, changes)
 export const deleteUser = (username) => request('DELETE', `/users/${encodeURIComponent(username)}`)
+// Signs the account out everywhere, without changing its password.
+export const revokeSessions = (username) => request('POST', `/users/${encodeURIComponent(username)}/revoke-sessions`)
 
 // { features: [{key, label, description}], groups: [{id, name, permissions, builtIn, members}] }
 export const listGroups = () => request('GET', '/groups')

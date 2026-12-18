@@ -2,7 +2,7 @@ import {useEffect, useState} from "react";
 import {createPortal} from "react-dom";
 import {setToken} from "../scripts/api.js";
 import {
-    createGroup, createUser, deleteGroup, deleteUser, listGroups, listUsers, updateGroup, updateUser,
+    createGroup, createUser, deleteGroup, deleteUser, listGroups, listUsers, revokeSessions, updateGroup, updateUser,
 } from "../scripts/admin-scripts.js";
 
 // The Users and Groups pages, for admins: accounts, the groups they're in,
@@ -142,7 +142,7 @@ function NewUserForm({groups, onCreated, onCancel}) {
     )
 }
 
-function UserRow({account, me, groups, onChanged, onDelete}) {
+function UserRow({account, me, groups, onChanged, onDelete, onRevoke}) {
     const [editing, setEditing] = useState(false)
     const [groupIds, setGroupIds] = useState(account.groups)
     const [password, setPassword] = useState('')
@@ -210,6 +210,7 @@ function UserRow({account, me, groups, onChanged, onDelete}) {
                 {!editing &&
                     <div className={'flex gap-half'}>
                         <button className={'button-small'} onClick={startEditing}>Edit</button>
+                        {!isMe && <button className={'button-small'} onClick={() => onRevoke(account)}>Revoke sessions</button>}
                         {!isMe && <button className={'button-small warning'} onClick={() => onDelete(account)}>Delete</button>}
                     </div>}
             </div>
@@ -619,6 +620,7 @@ export function UsersPage({user, refreshUser}) {
     const {users, groupData, error, reload} = useAdminData()
     const [addingUser, setAddingUser] = useState(false)
     const [deleting, setDeleting] = useState(null) // the account to confirm deleting
+    const [revoking, setRevoking] = useState(null) // the account to confirm signing out everywhere
 
     async function afterUserChange({self} = {}) {
         await reload()
@@ -649,7 +651,8 @@ export function UsersPage({user, refreshUser}) {
                     {users.map(account => (
                         <UserRow key={account.username} account={account} me={user} groups={groups}
                                  onChanged={afterUserChange}
-                                 onDelete={setDeleting}/>
+                                 onDelete={setDeleting}
+                                 onRevoke={setRevoking}/>
                     ))}
                 </div>
             </div>
@@ -659,6 +662,13 @@ export function UsersPage({user, refreshUser}) {
                               onCancel={() => setDeleting(null)}
                               onConfirm={async () => { await deleteUser(deleting.username); setDeleting(null); await reload() }}>
                     <p>They'll be signed out and won't be able to sign in again. This can't be undone.</p>
+                </ConfirmModal>}
+
+            {revoking &&
+                <ConfirmModal title={`Sign ${revoking.username} out everywhere?`} confirmLabel={'Revoke sessions'}
+                              onCancel={() => setRevoking(null)}
+                              onConfirm={async () => { await revokeSessions(revoking.username); setRevoking(null) }}>
+                    <p>Every browser and device signed in as {revoking.username} will need to sign in again. Their password stays the same.</p>
                 </ConfirmModal>}
         </div>
     )

@@ -25,6 +25,14 @@ export function signOut() {
     window.dispatchEvent(new Event(SIGNED_OUT_EVENT))
 }
 
+// Ends every session of this account (other browsers and devices too), then
+// signs out here.
+export async function signOutEverywhere() {
+    const response = await apiFetch('/auth/logout-all', {method: 'POST'})
+    if (!response.ok) throw new Error(await errorMessage(response))
+    signOut()
+}
+
 // fetch() against the backend with the session token attached.
 export async function apiFetch(path, options = {}) {
     const headers = {...options.headers}

@@ -212,6 +212,18 @@ function verifyToken(token) {
     return { username: user.username, groups: Array.isArray(user.groups) ? user.groups : [] };
 }
 
+// Ends every session of an account: tokens issued before now stop working
+// (verifyToken compares their iat with sessionsValidAfter, both in ms).
+// -> false if there's no such account.
+function revokeSessions(username) {
+    const users = loadUsers();
+    const user = users.find(u => u.username === username);
+    if (!user) return false;
+    user.sessionsValidAfter = Date.now();
+    saveUsers(users);
+    return true;
+}
+
 // ---------- validation / rate limiting ----------
 
 const USERNAME_RE = /^[A-Za-z0-9_.-]{3,32}$/;
@@ -301,8 +313,9 @@ router.post('/register', async (req, res) => {
     if (users.length > 0) {
         return res.status(403).json({ error: 'An account already exists. Sign in instead.' });
     }
-    // The first account owns this install, so it's an admin.
-    users.push({ username, passwordHash, groups: [ADMIN_GROUP], createdAt: new Date().toISOString() });
+    // The first account owns this install, so it's an admin. sessionsValidAfter:
+    // tokens from any earlier account with this name don't work for this one.
+    users.push({ username, passwordHash, groups: [ADMIN_GROUP], createdAt: new Date().toISOString(), sessionsValidAfter: Date.now() });
     saveUsers(users);
     deleteSetupCode(); // one-time: it can never be used again
 
@@ -342,6 +355,14 @@ router.get('/me', requireAuth, (req, res) => {
     res.json(require('./access').describeUser(req.user));
 });
 
+// Signs the account out everywhere: every token issued so far stops working,
+// this one included (see revokeSessions).
+router.post('/logout-all', requireAuth, (req, res) => {
+    if (!revokeSessions(req.user.username)) return res.status(404).json({ error: 'No such account.' });
+    console.log(`${req.user.username} signed out everywhere`);
+    res.json({ ok: true });
+});
+
 module.exports = {
     router,
     requireAuth,
@@ -354,4 +375,5 @@ module.exports = {
     hashPassword,
     validateCredentials,
     createToken,
+    revokeSessions,
 };
