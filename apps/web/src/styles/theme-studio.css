@@ -7,13 +7,14 @@
    hairline highlight along their top edge, translucent borders, one blue
    accent, a faint aurora behind the page, live dots that pulse.
 
-   It changes the layout too, on normal-height windows only (the 1200x400
-   rack screen keeps its own compact layout):
+   It changes the layout too:
    - 901px and wider: the navbar becomes a sidebar on the left, with the
      links (with icons) on top and the clock, actions and account at the
-     bottom.
-   - 721px and wider: the host rail becomes a header over the page: page
-     title and host on one line, the stats as a row of cards under it.
+     bottom. On short, wide displays (the 1200x400 rack screen) it's packed
+     tighter to fit the height.
+   - 721px and wider, normal height: the host rail becomes a header over the
+     page: page title and host on one line, the stats as a row of cards
+     under it. The rack screen keeps it as a column beside the page.
    ========================================================================== */
 
 :root[data-theme='studio-light'] {
@@ -391,9 +392,9 @@
     border-left-color: var(--border);
 }
 
-/* ---------- Sidebar layout (wide, normal-height windows) ---------- */
+/* ---------- Sidebar layout (wide windows, the rack screen too) ---------- */
 
-@media (min-width: 901px) and (min-height: 521px) {
+@media (min-width: 901px) {
     :root[data-theme^='studio'] .app-shell:has(.workspace) {
         display: grid;
         grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
@@ -537,6 +538,87 @@
     :root[data-theme^='studio'] .avatar {
         width: 2rem;
         height: 2rem;
+    }
+}
+
+/* Short, wide displays (the 1200x400 rack screen): the same sidebar, packed
+   to fit the height. The host rail stays a column beside it. */
+@media (min-width: 901px) and (max-height: 520px) {
+    :root[data-theme^='studio'] {
+        --sidebar-width: 11.5rem;
+    }
+
+    :root[data-theme^='studio'] .navbar-inner {
+        gap: 0.7rem;
+        padding: 0.6rem 0.55rem 0.55rem;
+    }
+
+    :root[data-theme^='studio'] .navbar-brand {
+        gap: 0.5rem;
+        padding: 0 0.15rem;
+        font-size: 0.8rem;
+    }
+
+    :root[data-theme^='studio'] .navbar-brand svg {
+        width: 16px;
+        height: 16px;
+        padding: 5px;
+        border-radius: 8px;
+    }
+
+    :root[data-theme^='studio'] .navbar-links::before {
+        content: none;
+    }
+
+    :root[data-theme^='studio'] .nav-link {
+        gap: 0.6rem;
+        padding: 0.4rem 0.55rem;
+        font-size: 0.85rem;
+    }
+
+    :root[data-theme^='studio'] .nav-link-icon {
+        width: 16px;
+        height: 16px;
+    }
+
+    :root[data-theme^='studio'] .navbar-actions {
+        gap: 0.2rem;
+        padding-top: 0.5rem;
+    }
+
+    :root[data-theme^='studio'] .navbar-actions > .update-pill {
+        margin-bottom: 0.3rem;
+    }
+
+    :root[data-theme^='studio'] .navbar-actions > button.btn-ghost {
+        min-height: 1.75rem;
+        padding: 0.2rem 0.55rem;
+        font-size: 0.8rem;
+    }
+
+    :root[data-theme^='studio'] .navbar-clock {
+        margin-bottom: 0.3rem;
+        padding: 0.4rem 0.6rem;
+        font-size: 0.8rem;
+    }
+
+    :root[data-theme^='studio'] .navbar-user {
+        margin-top: 0.25rem;
+        padding: 0.2rem;
+        font-size: 0.85rem;
+    }
+
+    :root[data-theme^='studio'] .navbar-user + button {
+        min-height: 1.6rem;
+        margin-top: 0.25rem;
+        padding: 0.15rem 0.5rem;
+        font-size: 0.75rem;
+    }
+
+    :root[data-theme^='studio'] .avatar {
+        width: 1.6rem;
+        height: 1.6rem;
+        font-size: 0.7rem;
     }
 }
 
