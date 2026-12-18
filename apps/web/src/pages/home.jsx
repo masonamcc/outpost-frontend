@@ -633,7 +633,7 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
                         onRescan={runDiscover}
                         components={components}
                         setComponents={setComponents}
-                        canAdd={hasAllServers(user)}
+                        canAdd={hasAllServers(user) && can(user, 'servers')}
                     />
                 }
 

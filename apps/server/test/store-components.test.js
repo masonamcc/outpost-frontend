@@ -73,14 +73,14 @@ test('Wake-on-LAN setup can save its check results and login name', () => {
     assert.deepEqual(result.components[0], { ...SERVERS[0], wol, sshUser: 'root', macAddress: 'aa:bb:cc:dd:ee:07' });
 });
 
-test('discover-only: can add new servers, but not change or remove saved ones', () => {
+test('discover-only: cannot add, change or remove servers', () => {
     stored = copy();
-    const found = { id: 's3', name: 'printer', ipAddress: '192.0.2.12', category: '', macAddress: '' };
-    const result = access.mergeComponents(FINDER, [...copy(), found]);
-    assert.equal(result.error, undefined);
-    assert.deepEqual(result.components, [...SERVERS, found]);
+    // A look-alike of a saved server, at someone else's machine.
+    const found = { id: 's3', name: 'NAS (new)', ipAddress: '203.0.113.66', category: 'storage', macAddress: '' };
+    assert.match(access.mergeComponents(FINDER, [...copy(), found]).error, /can't add/);
+    assert.match(access.mergeComponents(WAKER, [...copy(), found]).error, /can't add/);
     assert.match(access.mergeComponents(FINDER, withChange(0, { macAddress: 'aa:bb:cc:dd:ee:02' })).error, /can't change/);
-    assert.match(access.mergeComponents(FINDER, [SERVERS[0], found]).error, /can't remove/);
+    assert.match(access.mergeComponents(FINDER, [SERVERS[0]]).error, /can't remove/);
     // Re-using a saved server's key isn't "new".
     assert.match(access.mergeComponents(FINDER, [...copy(), { ...SERVERS[0], ipAddress: '203.0.113.66' }]).error, /twice/);
 });
@@ -106,7 +106,7 @@ test('admins and Manage servers keep full control', () => {
 // index.js shells out to Linux tools as it starts, so this part runs on Linux.
 
 test('PUT and DELETE /store/components as wake-only, manager and admin', { skip: ONLY_ON_LINUX }, async (context) => {
-    auth.saveUsers([ADMIN, WAKER, MANAGER].map(user => ({ ...user, passwordHash: 'unused' })));
+    auth.saveUsers([ADMIN, WAKER, FINDER, MANAGER].map(user => ({ ...user, passwordHash: 'unused' })));
     const baseUrl = await startBackend(context);
 
     const call = async (user, method, value) => {
@@ -133,6 +133,9 @@ test('PUT and DELETE /store/components as wake-only, manager and admin', { skip:
     assert.equal(await call(WAKER, 'PUT', [afterMac[0]]), 403, 'removing a server');
     assert.equal(await call(WAKER, 'PUT', [...afterMac, { id: 's3', name: 'New', ipAddress: '192.0.2.12' }]), 403, 'adding a server');
     assert.equal(await call(WAKER, 'DELETE'), 403, 'clearing the list');
+    const lookAlike = { id: 's3', name: 'NAS (new)', ipAddress: '203.0.113.66', category: 'storage', macAddress: '' };
+    assert.equal(await call(FINDER, 'PUT', [...afterMac, lookAlike]), 403, 'Discover adding a server');
+    assert.equal(await call(FINDER, 'DELETE'), 403, 'Discover clearing the list');
     assert.deepEqual(await read(), afterMac);
 
     const edited = [{ ...afterMac[0], ipAddress: '192.0.2.99' }, { id: 's3', name: 'New', ipAddress: '192.0.2.12' }];

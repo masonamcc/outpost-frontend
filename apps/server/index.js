@@ -272,7 +272,7 @@ app.use('/admin', access.router);
 // features that edit it, each only as far as it needs (access.mergeComponents),
 // and cleared only with Manage servers; any other key only by admins. Each user
 // only sees and changes the saved servers their groups allow (access.js).
-const COMPONENT_EDITORS = ['servers', 'discover', 'wake', 'wol'];
+const COMPONENT_EDITORS = ['servers', 'wake', 'wol'];
 
 function canWriteKey(req, res, next) {
     if (req.params.key === 'components') return access.requirePermission(...COMPONENT_EDITORS)(req, res, next);

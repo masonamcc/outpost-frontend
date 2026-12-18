@@ -27,7 +27,7 @@ const ADMIN_GROUP = auth.ADMIN_GROUP;
 // frontend; labels and descriptions are shown on the Settings page.
 const FEATURES = [
     { key: 'dashboard', label: 'Server stats', description: 'See CPU, memory, disk and container stats on Home.' },
-    { key: 'discover', label: 'Discover devices', description: 'Scan the network and save the devices it finds.' },
+    { key: 'discover', label: 'Discover devices', description: 'Scan the network for devices. Saving the ones it finds needs Manage servers.' },
     { key: 'wake', label: 'Wake devices', description: 'Send Wake-on-LAN packets and see which devices are online.' },
     { key: 'wol', label: 'Set up Wake-on-LAN', description: 'Log in to devices over SSH to check or turn on Wake-on-LAN.' },
     { key: 'servers', label: 'Manage servers', description: 'Add, edit, remove and ping saved servers.' },
@@ -226,21 +226,19 @@ function mergeComponents(user, submitted) {
 
 // Saving the server list without Manage servers. Starts from the saved list
 // and copies across only what the user's features allow, matched by server key:
-//   Wake devices / Set up Wake-on-LAN: the WOL_FIELDS of servers they can see.
-//   Discover devices: add new servers (only with every server, as above).
-// Anything else (removing a server, changing its address, name or category)
-// is refused rather than ignored. -> { components } | { error }
+// Wake devices / Set up Wake-on-LAN may change the WOL_FIELDS of servers they
+// can see. Anything else (adding or removing a server, changing its address,
+// name or category) is refused rather than ignored. Adding needs Manage servers
+// even for devices found by Discover: otherwise a look-alike entry ("NAS (new)"
+// at someone's own machine) could collect an admin's password.
+// -> { components } | { error }
 function mergeLimitedComponents(user, current, submitted) {
     if (!Array.isArray(submitted)) return { error: 'The server list must be a list.' };
-    const scope = serverScope(user);
     const wolFields = can(user, ['wake', 'wol']) ? WOL_FIELDS : [];
-    const canAdd = can(user, ['discover']) && !scope;
 
     const visible = new Map(visibleComponents(user, current).map(c => [serverKey(c), c]));
-    const allKeys = new Set(current.map(serverKey));
     const hiddenMacs = new Set(current.filter(c => !visible.has(serverKey(c))).map(c => cleanMac(c.macAddress)).filter(Boolean));
     const updated = new Map();
-    const added = [];
     const seen = new Set();
 
     for (const component of submitted) {
@@ -252,13 +250,7 @@ function mergeLimitedComponents(user, current, submitted) {
         seen.add(key);
 
         const before = visible.get(key);
-        if (!before) {
-            if (!canAdd || allKeys.has(key)) {
-                return { error: "Your account can't add servers. Ask an admin." };
-            }
-            added.push(component);
-            continue;
-        }
+        if (!before) return { error: "Your account can't add servers. Ask an admin." };
 
         const fields = new Set([...Object.keys(before), ...Object.keys(component)]);
         for (const field of fields) {
@@ -288,8 +280,7 @@ function mergeLimitedComponents(user, current, submitted) {
         return { error: "Your account can't remove servers. Ask an admin." };
     }
 
-    const components = current.map(c => updated.get(serverKey(c)) || c);
-    return { components: [...components, ...added] };
+    return { components: current.map(c => updated.get(serverKey(c)) || c) };
 }
 
 // ---------- admin API (/admin, admins only) ----------

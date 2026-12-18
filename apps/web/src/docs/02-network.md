@@ -13,7 +13,7 @@ Do the same for the Carrier host, so its page is always at the same `http://<hos
 
 ## Find your devices
 
-On the Home page, open **Discover**. Carrier scans the host's local network and lists every device that answers, with its IP, name and MAC address. Press **Add** to save one.
+On the Home page, open **Discover**. Carrier scans the host's local network and lists every device that answers, with its IP, name and MAC address. Press **Add** to save one (this needs the **Manage servers** feature).
 
 - Installing `nmap` on the host makes scans faster and adds vendor names:
 
