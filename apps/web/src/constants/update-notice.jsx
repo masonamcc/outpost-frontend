@@ -25,31 +25,64 @@ function buildLabel(build) {
     return parts.join(' · ') || 'unknown'
 }
 
-function ImageChanges({image}) {
-    const name = SERVICE_NAMES[image.service] || image.service
+// Both images are built from the one repo, so their changes are one list.
+// Commits in both are shown once; versions come from the dashboard's image
+// when it has an update (its version is the one in the navbar).
+function combineImages(images) {
+    const updated = images.filter(image => image.updateAvailable)
+    const shown = updated.find(image => image.service === 'frontend') || updated[0]
+
+    const changes = []
+    const seen = new Set()
+    // The longest list first, so the order is the fullest history's.
+    for (const image of [...updated].sort((a, b) => (b.changes?.length || 0) - (a.changes?.length || 0))) {
+        for (const change of image.changes || []) {
+            if (seen.has(change.sha)) continue
+            seen.add(change.sha)
+            changes.push(change)
+        }
+    }
+
+    return {
+        updateAvailable: updated.length > 0,
+        current: shown?.current,
+        latest: shown?.latest,
+        changes,
+        notes: [...new Set(updated.map(image => image.note).filter(Boolean))],
+        uncommitted: [...new Set(updated.flatMap(image => image.latest?.uncommitted || []))],
+        errors: images.filter(image => image.error),
+    }
+}
+
+function AllChanges({images}) {
+    const all = combineImages(images)
 
     return (
         <section className={'update-image'}>
             <div className={'update-image-header'}>
-                <h4>{name}</h4>
-                {image.error
+                <h4>Carrier</h4>
+                {all.errors.length > 0 && !all.updateAvailable
                     ? <span className={'status-badge offline'}>Couldn't check</span>
-                    : image.updateAvailable
+                    : all.updateAvailable
                         ? <span className={'discover-tag'}>New version</span>
                         : <span className={'status-badge online'}>Up to date</span>}
             </div>
 
-            {image.error && <p className={'stat-detail'}>{image.error}</p>}
+            {all.errors.map(image => (
+                <p key={image.service} className={'stat-detail'}>
+                    Couldn't check the {(SERVICE_NAMES[image.service] || image.service).toLowerCase()}: {image.error}
+                </p>
+            ))}
 
-            {image.updateAvailable && <>
+            {all.updateAvailable && <>
                 <p className={'update-versions stat-detail'}>
-                    <span>Yours: {buildLabel(image.current)}</span>
-                    <span>New: {buildLabel(image.latest)}</span>
+                    <span>Yours: {buildLabel(all.current)}</span>
+                    <span>New: {buildLabel(all.latest)}</span>
                 </p>
 
-                {image.changes?.length > 0 && (
+                {all.changes.length > 0 && (
                     <ul className={'update-changes'}>
-                        {image.changes.map(change => (
+                        {all.changes.map(change => (
                             <li key={change.sha}>
                                 <span className={'mono update-sha'}>{change.sha}</span>
                                 <span className={'update-subject'}>{change.subject}</span>
@@ -59,15 +92,15 @@ function ImageChanges({image}) {
                     </ul>
                 )}
 
-                {image.note && <p className={'stat-detail'}>{image.note}</p>}
+                {all.notes.map(note => <p key={note} className={'stat-detail'}>{note}</p>)}
 
-                {image.latest?.uncommitted?.length > 0 && (
+                {all.uncommitted.length > 0 && (
                     <details className={'update-uncommitted'}>
                         <summary className={'stat-detail'}>
-                            Uncommitted changes in {image.latest.uncommitted.length} file{image.latest.uncommitted.length === 1 ? '' : 's'}
+                            Uncommitted changes in {all.uncommitted.length} file{all.uncommitted.length === 1 ? '' : 's'}
                         </summary>
                         <ul>
-                            {image.latest.uncommitted.map(file => <li key={file} className={'mono'}>{file}</li>)}
+                            {all.uncommitted.map(file => <li key={file} className={'mono'}>{file}</li>)}
                         </ul>
                     </details>
                 )}
@@ -242,9 +275,7 @@ function UpdateNotice() {
 
                         {phase === 'review' && <>
                             <p className={'stat-detail'}>Here's what changed since the version you're running.</p>
-                            <div className={'update-images flex-column gap-1'}>
-                                {images.map(image => <ImageChanges key={image.service} image={image}/>)}
-                            </div>
+                            <AllChanges images={images}/>
                             <p className={'stat-detail'}>
                                 Updating restarts Carrier, which takes about a minute. Your account and saved data are kept,
                                 and this page reloads by itself when it's done.
