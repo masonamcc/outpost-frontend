@@ -234,3 +234,13 @@ input[readonly] {
   color: var(--text);
   background: var(--surface-2);
 }
+
+/* Phones and tablets zoom the page in when a field under 16px is tapped, and
+   stay zoomed after signing in. At 16px they don't zoom at all. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+}

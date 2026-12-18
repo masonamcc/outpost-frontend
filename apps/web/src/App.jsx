@@ -39,8 +39,16 @@ function App() {
     return () => window.removeEventListener(SIGNED_OUT_EVENT, handleSignedOut)
   }, []);
 
+  // The login page is usually left scrolled (on phones the keyboard pushes it
+  // up), so close the keyboard and start the dashboard at the top.
+  const signedIn = async () => {
+    document.activeElement?.blur()
+    await refreshUser()
+    requestAnimationFrame(() => window.scrollTo(0, 0))
+  }
+
   if (user === undefined) return null
-  if (user === null) return <Login onSignedIn={refreshUser}/>
+  if (user === null) return <Login onSignedIn={signedIn}/>
 
   return <Dashboard user={user} refreshUser={refreshUser}/>
 }
