@@ -280,8 +280,9 @@ app.use('/admin', access.router);
 // ---------- Storage endpoints ----------
 // Behind sign-in like everything else except /health and /auth. Anyone signed
 // in can read. The saved device list ("components") can be changed by the
-// features that edit it; any other key only by admins. Each user only sees
-// and changes the saved servers their groups allow (access.js).
+// features that edit it, each only as far as it needs (access.mergeComponents),
+// and cleared only with Manage servers; any other key only by admins. Each user
+// only sees and changes the saved servers their groups allow (access.js).
 const COMPONENT_EDITORS = ['servers', 'discover', 'wake', 'wol'];
 
 function canWriteKey(req, res, next) {
@@ -317,6 +318,9 @@ app.put('/store/:key', canWriteKey, (req, res) => {
 });
 
 app.delete('/store/:key', canWriteKey, (req, res) => {
+    if (req.params.key === 'components' && !access.can(req.user, ['servers'])) {
+        return res.status(403).json({ error: "Your account can't remove servers. Ask an admin." });
+    }
     if (req.params.key === 'components' && access.serverScope(req.user)) {
         return res.status(403).json({ error: 'Your account can only use some servers, so it can\'t clear the server list.' });
     }

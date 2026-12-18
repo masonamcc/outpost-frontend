@@ -16,6 +16,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const { isDeepStrictEqual } = require('node:util');
 const express = require('express');
 const auth = require('./auth');
 
@@ -179,12 +180,20 @@ function requireServer(req, res, next) {
     res.status(403).json({ error: noServerAccess(denied) });
 }
 
-// Saving the whole server list as someone who can only see some of it: the
-// servers they can't see are kept as they are. They can change and remove
+// The fields of a saved server that Wake-on-LAN (the Wake devices and Set up
+// Wake-on-LAN features) writes: the MAC it wakes, the result of the last
+// Wake-on-LAN check, and the SSH username that check logged in with (only
+// used to fill in the login form next time).
+const WOL_FIELDS = ['macAddress', 'wol', 'sshUser'];
+
+// Saving the whole server list ("components"). Without Manage servers, see
+// mergeLimitedComponents. With it, as someone who can only see some servers:
+// the servers they can't see are kept as they are. They can change and remove
 // their own servers, but not add new ones or change an address (that would
 // let them reach a server they weren't given). -> { components } | { error }
 function mergeComponents(user, submitted) {
     const current = Array.isArray(readComponents()) ? readComponents() : [];
+    if (!can(user, ['servers'])) return mergeLimitedComponents(user, current, submitted);
     if (!serverScope(user)) return { components: submitted };
     if (!Array.isArray(submitted)) return { error: 'The server list must be a list.' };
 
@@ -213,6 +222,74 @@ function mergeComponents(user, submitted) {
         .map(c => visible.has(serverKey(c)) ? mine.shift() : c)
         .filter(Boolean);
     return { components: [...components, ...mine] };
+}
+
+// Saving the server list without Manage servers. Starts from the saved list
+// and copies across only what the user's features allow, matched by server key:
+//   Wake devices / Set up Wake-on-LAN: the WOL_FIELDS of servers they can see.
+//   Discover devices: add new servers (only with every server, as above).
+// Anything else (removing a server, changing its address, name or category)
+// is refused rather than ignored. -> { components } | { error }
+function mergeLimitedComponents(user, current, submitted) {
+    if (!Array.isArray(submitted)) return { error: 'The server list must be a list.' };
+    const scope = serverScope(user);
+    const wolFields = can(user, ['wake', 'wol']) ? WOL_FIELDS : [];
+    const canAdd = can(user, ['discover']) && !scope;
+
+    const visible = new Map(visibleComponents(user, current).map(c => [serverKey(c), c]));
+    const allKeys = new Set(current.map(serverKey));
+    const hiddenMacs = new Set(current.filter(c => !visible.has(serverKey(c))).map(c => cleanMac(c.macAddress)).filter(Boolean));
+    const updated = new Map();
+    const added = [];
+    const seen = new Set();
+
+    for (const component of submitted) {
+        if (!component || typeof component !== 'object' || Array.isArray(component)) {
+            return { error: 'Every server in the list must be an object.' };
+        }
+        const key = serverKey(component);
+        if (seen.has(key)) return { error: 'The same server is in the list twice.' };
+        seen.add(key);
+
+        const before = visible.get(key);
+        if (!before) {
+            if (!canAdd || allKeys.has(key)) {
+                return { error: "Your account can't add servers. Ask an admin." };
+            }
+            added.push(component);
+            continue;
+        }
+
+        const fields = new Set([...Object.keys(before), ...Object.keys(component)]);
+        for (const field of fields) {
+            if (wolFields.includes(field)) continue;
+            if (!isDeepStrictEqual(component[field], before[field])) {
+                return {
+                    error: wolFields.length
+                        ? "Your account can only change a server's MAC address and Wake-on-LAN details."
+                        : "Your account can't change saved servers. Ask an admin.",
+                };
+            }
+        }
+        const mac = cleanMac(component.macAddress);
+        if (mac && mac !== cleanMac(before.macAddress) && hiddenMacs.has(mac)) {
+            return { error: 'That MAC address belongs to a server your account has no access to.' };
+        }
+
+        const next = { ...before };
+        for (const field of wolFields) {
+            if (field in component) next[field] = component[field];
+            else delete next[field];
+        }
+        updated.set(key, next);
+    }
+
+    if ([...visible.keys()].some(key => !seen.has(key))) {
+        return { error: "Your account can't remove servers. Ask an admin." };
+    }
+
+    const components = current.map(c => updated.get(serverKey(c)) || c);
+    return { components: [...components, ...added] };
 }
 
 // ---------- admin API (/admin, admins only) ----------
@@ -450,4 +527,5 @@ router.delete('/groups/:id', (req, res) => {
 module.exports = {
     router, FEATURES, isAdmin, can, permissionsFor, describeUser, requirePermission, requireAdmin,
     useComponents, serverScope, visibleComponents, deniedTarget, noServerAccess, requireServer, mergeComponents,
+    WOL_FIELDS,
 };
