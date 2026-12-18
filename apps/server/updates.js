@@ -18,6 +18,7 @@
 const os = require('os');
 const fs = require('fs');
 const express = require('express');
+const access = require('./access');
 
 const LABEL = {
     version: 'org.opencontainers.image.version',
@@ -31,6 +32,8 @@ const LABEL = {
 // How long the timer-based checks reuse Docker Hub's answer. Refreshes skip it
 // (?force=1); that's cheap because a check is just a HEAD request per image.
 const REMOTE_CACHE_MS = 15 * 60 * 1000;
+// ?force=1 is for admins, and at most this often: anything sooner uses the cache.
+const FORCE_INTERVAL_MS = 60 * 1000;
 const STALE_UPDATE_MS = 20 * 60 * 1000; // a "started" update with no result after this has failed
 const UPDATE_LOG = 'carrier-update.log';
 
@@ -200,6 +203,15 @@ function selfContainerId() {
 module.exports = function createUpdater({ hostShell, isDocker }) {
     const router = express.Router();
     let remoteCache = { at: 0, byRef: {} };
+    let lastForcedAt = 0;
+
+    // Whether this request may skip the Docker Hub cache (see FORCE_INTERVAL_MS).
+    function allowForce(req) {
+        if (req.query.force !== '1' || !access.isAdmin(req.user)) return false;
+        if (Date.now() - lastForcedAt < FORCE_INTERVAL_MS) return false;
+        lastForcedAt = Date.now();
+        return true;
+    }
 
     async function inspect(ids) {
         if (!ids.length) return [];
@@ -351,9 +363,11 @@ module.exports = function createUpdater({ hostShell, isDocker }) {
         return { state: 'running' };
     }
 
-    router.get('/status', async (req, res) => {
+    // Only for people who can install updates (the update notice is only shown
+    // to them): it runs docker inspect on the host and shows the update log.
+    router.get('/status', access.requirePermission('updates'), async (req, res) => {
         try {
-            res.json(await status(req.query.force === '1'));
+            res.json(await status(allowForce(req)));
         } catch (err) {
             console.error('Update check failed:', err);
             res.status(500).json({ error: err.message });

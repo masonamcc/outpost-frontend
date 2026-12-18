@@ -78,4 +78,27 @@ async function startApp(mount, { user, useAuth = false } = {}) {
 
 const ADMIN = { username: 'test-admin', groups: ['admins'] };
 
-module.exports = { dataDir, DUMMY_PASSWORD, OTHER_DUMMY_PASSWORD, fakeSpawner, startApp, ADMIN };
+// The real backend (index.js) on its fixed port 4456, with this process's
+// data folder. index.js shells out to Linux tools as it starts, so tests that
+// use this only run on Linux; npm test runs test files one at a time, so
+// they never share the port.
+const ONLY_ON_LINUX = process.platform !== 'linux' && 'index.js needs Linux';
+async function startBackend(context) {
+    const { spawn } = require('node:child_process');
+    const path = require('node:path');
+    const backend = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
+        env: { ...process.env, CARRIER_DATA_DIR: dataDir },
+        stdio: 'ignore',
+    });
+    context.after(() => backend.kill());
+    const baseUrl = 'http://127.0.0.1:4456';
+    for (let tries = 0; tries < 100; tries++) {
+        try {
+            if ((await fetch(`${baseUrl}/health`)).ok) return baseUrl;
+        } catch { /* not up yet */ }
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    throw new Error('index.js did not start');
+}
+
+module.exports = { dataDir, DUMMY_PASSWORD, OTHER_DUMMY_PASSWORD, fakeSpawner, startApp, ADMIN, ONLY_ON_LINUX, startBackend };

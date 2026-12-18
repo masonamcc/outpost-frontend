@@ -2,12 +2,11 @@
 // user's features need: Wake-on-LAN fields (wake/wol) or new servers (discover).
 // Removing a server or changing its address or name is refused with a 403.
 
-const { dataDir } = require('./helpers');
+const { dataDir, ONLY_ON_LINUX, startBackend } = require('./helpers');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
 const auth = require('../auth');
 const access = require('../access');
 
@@ -106,18 +105,9 @@ test('admins and Manage servers keep full control', () => {
 // ---------- the real PUT/DELETE /store/components (index.js) ----------
 // index.js shells out to Linux tools as it starts, so this part runs on Linux.
 
-test('PUT and DELETE /store/components as wake-only, manager and admin', { skip: process.platform !== 'linux' && 'index.js needs Linux' }, async (context) => {
+test('PUT and DELETE /store/components as wake-only, manager and admin', { skip: ONLY_ON_LINUX }, async (context) => {
     auth.saveUsers([ADMIN, WAKER, MANAGER].map(user => ({ ...user, passwordHash: 'unused' })));
-    const server = spawn(process.execPath, [path.join(__dirname, '..', 'index.js')], {
-        env: { ...process.env, CARRIER_DATA_DIR: dataDir },
-        stdio: 'ignore',
-    });
-    context.after(() => server.kill());
-    const baseUrl = 'http://127.0.0.1:4456';
-    for (let tries = 0; tries < 100; tries++) {
-        try { if ((await fetch(`${baseUrl}/health`)).ok) break; } catch { /* not up yet */ }
-        await new Promise(resolve => setTimeout(resolve, 100));
-    }
+    const baseUrl = await startBackend(context);
 
     const call = async (user, method, value) => {
         const response = await fetch(`${baseUrl}/store/components`, {

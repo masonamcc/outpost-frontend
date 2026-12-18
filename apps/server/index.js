@@ -1,6 +1,5 @@
 const express = require('express');
 const { spawn } = require('child_process');
-const cors = require('cors');
 const fs = require('fs');
 const {homedir} = require("node:os");
 const {join} = require("node:path");
@@ -69,18 +68,8 @@ if (process.env.TRUST_PROXY) {
     app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
 }
 
-app.use(cors({
-    origin: (origin, callback) => {
-        if (!origin) return callback(null, true);
-
-        try {
-            const { port } = new URL(origin);
-            callback(null, port === '4455');
-        } catch {
-            callback(null, false);
-        }
-    }
-}));
+// No CORS: the frontend reaches the backend on its own origin, through nginx's
+// /api proxy (and Vite's in dev), so no other site needs to read responses.
 app.use(express.json());
 
 // Public: account setup/sign-in and the health check. Everything else
@@ -146,8 +135,8 @@ function runShell(command, cwd) {
 }
 
 // ---------- Updates ----------
-// GET /update/status, POST /update/apply (see updates.js). Behind sign-in.
-// Anyone can see whether an update exists; installing one needs the feature.
+// GET /update/status, POST /update/apply (see updates.js). Behind sign-in, and
+// both need the Install updates feature.
 app.post('/update/apply', access.requirePermission('updates'));
 app.use('/update', require('./updates')({ hostShell: runShell, isDocker }));
 

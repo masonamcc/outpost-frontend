@@ -46,6 +46,8 @@ const SETUP_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const MAX_FAILED_LOGINS = 10;
 const FAILED_LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const FAILED_LOGIN_SWEEP_MS = 10 * 60 * 1000;
+const MAX_TRACKED_IPS = 10000;
 
 fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
 console.log(`Auth data directory: ${DATA_DIR}`);
@@ -254,11 +256,29 @@ function recordFailedLogin(ip) {
     const now = Date.now();
     const entry = failedLogins.get(ip);
     if (!entry || entry.resetAt < now) {
+        // A new address: keep the table under MAX_TRACKED_IPS, dropping expired
+        // entries first, then the oldest ones (a Map keeps insertion order).
+        if (!entry && failedLogins.size >= MAX_TRACKED_IPS) sweepFailedLogins();
+        for (const oldest of failedLogins.keys()) {
+            if (failedLogins.size < MAX_TRACKED_IPS) break;
+            failedLogins.delete(oldest);
+        }
+        failedLogins.delete(ip);
         failedLogins.set(ip, { count: 1, resetAt: now + FAILED_LOGIN_WINDOW_MS });
     } else {
         entry.count += 1;
     }
 }
+
+// Expired entries are otherwise only dropped when that address tries again.
+function sweepFailedLogins() {
+    const now = Date.now();
+    for (const [ip, entry] of failedLogins) {
+        if (entry.resetAt < now) failedLogins.delete(ip);
+    }
+}
+
+setInterval(sweepFailedLogins, FAILED_LOGIN_SWEEP_MS).unref();
 
 // ---------- middleware ----------
 
@@ -376,4 +396,9 @@ module.exports = {
     validateCredentials,
     createToken,
     revokeSessions,
+    // For tests.
+    failedLogins,
+    recordFailedLogin,
+    sweepFailedLogins,
+    MAX_TRACKED_IPS,
 };
