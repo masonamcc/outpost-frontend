@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
+    "test": "node --test \"test/**/*.test.js\"",
     "dev": "nodemon index.js",
     "npe:build:windows": "node build.cjs",
     "prod:build:windows": "node build-prod.cjs.js"

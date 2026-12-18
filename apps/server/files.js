@@ -30,7 +30,7 @@
 const posix = require('node:path').posix;
 const express = require('express');
 const access = require('./access');
-const { ActionError, shellQuote, requireSshLogin, sshExec } = require('./actions');
+const { ActionError, shellQuote, requireSshLogin, sshExec, sshEnv } = require('./actions');
 
 const MAX_ENTRIES = 5000;
 const MAX_LIST_BYTES = 16 * 1024 * 1024;
@@ -304,11 +304,12 @@ function contentDisposition(name) {
 }
 
 module.exports = function filesRouter({ hostSpawn }) {
-    // Runs `command` on the host and collects its output.
+    // Runs `command` on the host and collects its output. `env`: extra
+    // environment, sshEnv(login) for an SSH command.
     // timeoutMs 0: no time limit (copies can take a while).
-    function capture(command, maxBytes, timeoutMs = TIMEOUT_MS) {
+    function capture(command, env, maxBytes, timeoutMs = TIMEOUT_MS) {
         return new Promise((resolve) => {
-            const proc = hostSpawn(command);
+            const proc = hostSpawn(command, env);
             const chunks = [];
             let bytes = 0;
             let stderr = '';
@@ -366,7 +367,7 @@ module.exports = function filesRouter({ hostSpawn }) {
         const login = requireSshLogin(body);
         const sudo = body?.sudo === true;
         const path = cleanPath(body?.path, allowEmptyPath);
-        return { login, sudo, path, command: (script) => sshExec(login, remote(script, sudo), sudo) };
+        return { login, sudo, path, env: sshEnv(login), command: (script) => sshExec(login, remote(script, sudo), sudo) };
     }
 
     const router = express.Router();
@@ -376,8 +377,8 @@ module.exports = function filesRouter({ hostSpawn }) {
     router.use((req, res, next) => req.path === '/transfer' || req.path === '/upload' ? next() : access.requireServer(req, res, next));
 
     router.post('/list', handle(async (req, res) => {
-        const { sudo, path, command } = request(req.body, true);
-        const result = await capture(command(listScript(path)), MAX_LIST_BYTES);
+        const { sudo, path, env, command } = request(req.body, true);
+        const result = await capture(command(listScript(path)), env, MAX_LIST_BYTES);
         // A listing cut short (too big) is still worth showing.
         if (result.code !== 0 && !result.overflow) return fail(res, result, 'list', sudo);
         if (!result.stdout.includes(0)) return fail(res, result, 'list', sudo);
@@ -387,8 +388,8 @@ module.exports = function filesRouter({ hostSpawn }) {
     }));
 
     router.post('/read', handle(async (req, res) => {
-        const { login, sudo, path, command } = request(req.body, false);
-        const result = await capture(command(readScript(path, MAX_PREVIEW)), MAX_PREVIEW + 64);
+        const { login, sudo, path, env, command } = request(req.body, false);
+        const result = await capture(command(readScript(path, MAX_PREVIEW)), env, MAX_PREVIEW + 64);
         const newline = result.stdout.indexOf(10);
         const header = newline === -1 ? null : /^OK (\d+)$/.exec(result.stdout.subarray(0, newline).toString());
         if (!header || (result.code !== 0 && !result.overflow)) return fail(res, result, 'read', sudo);
@@ -407,8 +408,8 @@ module.exports = function filesRouter({ hostSpawn }) {
     }));
 
     router.post('/download', handle((req, res) => {
-        const { login, sudo, path, command } = request(req.body, false);
-        const proc = hostSpawn(command(readScript(path, 0)));
+        const { login, sudo, path, env, command } = request(req.body, false);
+        const proc = hostSpawn(command(readScript(path, 0)), env);
         let header = Buffer.alloc(0);
         let started = false;
         let stderr = '';
@@ -475,7 +476,7 @@ module.exports = function filesRouter({ hostSpawn }) {
         if (denied) return res.status(403).json({ error: access.noServerAccess(denied) });
 
         console.log(`${req.user.username}: upload ${name} (${size} bytes) to ${login.ipAddress}:${dir}`);
-        const proc = hostSpawn(sshExec(login, remoteWithInput(uploadScript(dir, name, size), sudo), 'stream'));
+        const proc = hostSpawn(sshExec(login, remoteWithInput(uploadScript(dir, name, size), sudo), 'stream'), sshEnv(login));
         let stderr = '';
         let finished = false;
         proc.stdout.resume();
@@ -515,7 +516,7 @@ module.exports = function filesRouter({ hostSpawn }) {
         const dir = cleanPath(req.body?.dir);
         const names = cleanNames(req.body?.names);
         console.log(`${req.user.username}: delete ${names.length} item${names.length === 1 ? '' : 's'} in ${login.ipAddress}:${dir}`);
-        const result = await capture(sshExec(login, remote(deleteScript(dir, names), sudo), sudo), 64 * 1024, 0);
+        const result = await capture(sshExec(login, remote(deleteScript(dir, names), sudo), sudo), sshEnv(login), 64 * 1024, 0);
         if (result.code === 0) return res.json({ ok: true });
         if (result.code === NOT_FOUND) return res.status(400).json({ error: "That folder doesn't exist any more. Refresh and try again." });
         if (result.code === NO_PERMISSION) {
@@ -567,15 +568,15 @@ module.exports = function filesRouter({ hostSpawn }) {
         // Same server: one cp/mv there.
         if (from.login.ipAddress === to.login.ipAddress) {
             send({ total: null });
-            const result = await capture(sshExec(from.login, remote(localScript(from.dir, to.dir, names, mode), from.sudo), from.sudo), 64 * 1024, 0);
+            const result = await capture(sshExec(from.login, remote(localScript(from.dir, to.dir, names, mode), from.sudo), from.sudo), sshEnv(from.login), 64 * 1024, 0);
             if (result.code !== 0) return finish(failure(result.code, result.stderr, 'to', from.sudo, result.timedOut));
             return finish({ ok: true });
         }
 
         // Between servers: tar on one, piped through here into tar on the other.
         const unpackSsh = sshExec(to.login, remoteWithInput(unpackScript(to.dir, names), to.sudo), 'stream');
-        const pack = hostSpawn(sshExec(from.login, remote(packScript(from.dir, names), from.sudo), from.sudo));
-        const unpack = hostSpawn(unpackSsh);
+        const pack = hostSpawn(sshExec(from.login, remote(packScript(from.dir, names), from.sudo), from.sudo), sshEnv(from.login));
+        const unpack = hostSpawn(unpackSsh, sshEnv(to.login));
         let packCode;
         let unpackCode;
         let packErr = '';
@@ -620,7 +621,7 @@ module.exports = function filesRouter({ hostSpawn }) {
             if (failedFirst === 'to') return finish(failure(unpackCode, unpackErr, 'to', to.sudo));
             send({ done: sent });
             if (mode === 'move') {
-                const removed = await capture(sshExec(from.login, remote(removeScript(from.dir, names), from.sudo), from.sudo), 64 * 1024, 0);
+                const removed = await capture(sshExec(from.login, remote(removeScript(from.dir, names), from.sudo), from.sudo), sshEnv(from.login), 64 * 1024, 0);
                 if (removed.code !== 0) {
                     return finish({ error: "Copied, but couldn't remove the originals, so they're on both servers now.", side: 'from' });
                 }

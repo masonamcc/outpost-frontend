@@ -152,15 +152,18 @@ app.post('/update/apply', access.requirePermission('updates'));
 app.use('/update', require('./updates')({ hostShell: runShell, isDocker }));
 
 // Runs a shell command on the host (or locally in dev) and streams its
-// stdout/stderr back, ending with "[exit code: N]".
-function streamCommand(res, command) {
+// stdout/stderr back, ending with "[exit code: N]". `env`: extra environment,
+// for secrets that mustn't be in `command` (it's on nsenter's command line,
+// readable by anyone on the host). nsenter passes it on to sh.
+function streamCommand(res, command, env) {
+    const options = { cwd: '/', env: { ...process.env, ...env } };
     const proc = isDocker
         ? spawn(
             'nsenter',
             ['--target', '1', '--mount', '--uts', '--net', '--pid', '--', 'sh', '-c', command],
-            { cwd: '/' }
+            options
         )
-        : spawn('sh', ['-c', command], { cwd: '/' });
+        : spawn('sh', ['-c', command], options);
 
     res.setHeader('Content-Type', 'text/plain');
     res.setHeader('Transfer-Encoding', 'chunked');
@@ -195,15 +198,17 @@ app.post('/action/:name', (req, res) => {
     if (denied) return res.status(403).json({ error: access.noServerAccess(denied) });
 
     let command;
+    let env;
     try {
         command = action.build(req.body?.params || {});
+        env = action.env?.(req.body?.params || {});
     } catch (err) {
         if (err instanceof ActionError) return res.status(err.status).json({ error: err.message });
         throw err;
     }
 
     console.log(`${req.user.username}: action ${req.params.name}`);
-    streamCommand(res, command);
+    streamCommand(res, command, env);
 });
 
 // Raw shell commands, as root on the host. Admins only.
@@ -226,14 +231,16 @@ app.use('/scripts', require('./scripts')({ db, streamCommand }));
 // ---------- Files ----------
 // Browsing, viewing and downloading files on saved servers over SSH (see files.js).
 // Runs in its own process group so a cancelled download can stop all of it.
-function hostSpawn(command) {
+// `env`: extra environment (SSHPASS), as for streamCommand.
+function hostSpawn(command, env) {
+    const options = { cwd: '/', detached: true, env: { ...process.env, ...env } };
     return isDocker
         ? spawn(
             'nsenter',
             ['--target', '1', '--mount', '--uts', '--net', '--pid', '--', 'sh', '-c', command],
-            { cwd: '/', detached: true }
+            options
         )
-        : spawn('sh', ['-c', command], { cwd: '/', detached: true });
+        : spawn('sh', ['-c', command], options);
 }
 app.use('/files', require('./files')({ hostSpawn }));
 

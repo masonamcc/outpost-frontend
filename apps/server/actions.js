@@ -7,7 +7,8 @@
 // Every action's `permission` lists the features that allow it (any one is
 // enough). null means any signed-in user. `targets(params)`, if there is one,
 // says which servers it reaches ({ ips, macs }), checked against the servers
-// the user's groups allow (access.deniedTarget).
+// the user's groups allow (access.deniedTarget). `env(params)`, if there is
+// one, is extra environment the command runs with (SSHPASS, see sshEnv).
 
 class ActionError extends Error {
     constructor(message) {
@@ -50,7 +51,10 @@ function requireSshLogin(params) {
 }
 
 // Runs `remoteCommand` on another machine over SSH with a password. The
-// password goes in through SSHPASS (sshpass -e), never on a command line.
+// password is never in the command text, which ends up on a command line
+// (nsenter ... sh -c <command>) where anyone on the host can read it: the
+// caller runs the command with sshEnv(login) as its environment, and
+// sshpass -e reads SSHPASS from there.
 // With `passwordOnStdin`, it's also fed to the remote command's stdin (for sudo -S).
 function sshCommand(login, remoteCommand, passwordOnStdin = false) {
     return `
@@ -62,12 +66,20 @@ ${sshExec(login, remoteCommand, passwordOnStdin)}
 // The same, without the "Connecting to..." line, for callers that parse the
 // output (files.js). passwordOnStdin 'stream': the remote command gets this
 // process's stdin, for sending it data (files.js writes the password itself).
-function sshExec({ user, password, ipAddress }, remoteCommand, passwordOnStdin = false) {
+// With sudo, printf is the shell's builtin, so the password isn't on a command
+// line here either; on the other machine sudo -S reads it from stdin.
+function sshExec({ user, ipAddress }, remoteCommand, passwordOnStdin = false) {
     const ssh = `sshpass -e ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 -o NumberOfPasswordPrompts=1 -o LogLevel=ERROR ${shellQuote(`${user}@${ipAddress}`)} ${shellQuote(remoteCommand)}`;
     return `
-export SSHPASS=${shellQuote(password)}
 ${passwordOnStdin === 'stream' ? ssh : passwordOnStdin ? `printf '%s\\n' "$SSHPASS" | ${ssh}` : `${ssh} </dev/null`}
 `;
+}
+
+// The environment a command from sshCommand/sshExec runs with: SSHPASS for
+// sshpass -e. Environments, unlike command lines, are only readable by the
+// same user (root) and nobody else on the host.
+function sshEnv({ password }) {
+    return { SSHPASS: String(password ?? '') };
 }
 
 // ---------- scripts ----------
@@ -336,6 +348,7 @@ const actions = {
         permission: ['ssh'],
         targets: (params) => ({ ips: [params?.ipAddress] }),
         build: (params) => sshCommand(requireSshLogin(params), 'echo "Connected to $(hostname) as $(whoami)"'),
+        env: (params) => sshEnv(requireSshLogin(params)),
     },
 
     discover: {
@@ -384,12 +397,14 @@ perl -MIO::Socket::INET -MSocket -e ${shellQuote(WAKE_PERL)} ${shellQuote(mac)} 
         permission: ['wol'],
         targets: (params) => ({ ips: [params?.ipAddress] }),
         build: (params) => wolCommand('check', params),
+        env: (params) => sshEnv(requireSshLogin(params)),
     },
 
     wolEnable: {
         permission: ['wol'],
         targets: (params) => ({ ips: [params?.ipAddress] }),
         build: (params) => wolCommand('enable', params),
+        env: (params) => sshEnv(requireSshLogin(params)),
     },
 
     // Whether the CIFS/SMB mount helper is installed.
@@ -399,4 +414,4 @@ perl -MIO::Socket::INET -MSocket -e ${shellQuote(WAKE_PERL)} ${shellQuote(mac)} 
     },
 };
 
-module.exports = { actions, ActionError, shellQuote, requireSshLogin, sshCommand, sshExec };
+module.exports = { actions, ActionError, shellQuote, requireSshLogin, sshCommand, sshExec, sshEnv };

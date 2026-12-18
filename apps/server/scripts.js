@@ -17,7 +17,7 @@
 const crypto = require('node:crypto');
 const express = require('express');
 const access = require('./access');
-const { ActionError, shellQuote, requireSshLogin, sshCommand } = require('./actions');
+const { ActionError, shellQuote, requireSshLogin, sshCommand, sshEnv } = require('./actions');
 
 const MAX_SCRIPT_BYTES = 48 * 1024; // stays well under the shell's argument limit once encoded
 const MAX_NAME = 80;
@@ -192,7 +192,7 @@ module.exports = function scriptsRouter({ db, streamCommand }) {
         const login = requireSshLogin(body);
         const sudo = body.sudo === true;
         console.log(`${req.user.username}: running ${label} on ${login.user}@${login.ipAddress}${sudo ? ' with sudo' : ''}`);
-        streamCommand(res, sshCommand(login, remoteScript(content, sudo), sudo));
+        streamCommand(res, sshCommand(login, remoteScript(content, sudo), sudo), sshEnv(login));
     }));
 
     return router;
