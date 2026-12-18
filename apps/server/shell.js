@@ -21,6 +21,7 @@ const { WebSocketServer } = require('ws');
 const { URL } = require('url');
 const access = require('./access');
 const { requireSshLogin, ActionError } = require('./actions');
+const { SSH_AUTH_OPTS } = require('./ssh-options');
 
 let pty = null;
 try {
@@ -129,16 +130,14 @@ module.exports = function attachShell(server, { verifyToken, isDocker }) {
             if (mine >= MAX_SESSIONS_PER_USER) return fail(`You already have ${MAX_SESSIONS_PER_USER} SSH sessions open. Close one first.`);
             if (total >= MAX_SESSIONS) return fail('Too many SSH sessions are open on this server. Try again later.');
 
-            // Password logins only: the host's own SSH keys must never let
-            // someone into a machine without that machine's password.
+            // Password logins only (SSH_AUTH_OPTS): the host's own SSH keys must
+            // never let someone into a machine without that machine's password.
             const autoPassword = login.password !== '';
             const sshArgs = [
+                ...SSH_AUTH_OPTS,
                 '-o', 'StrictHostKeyChecking=accept-new',
                 '-o', 'ConnectTimeout=10',
                 '-o', 'LogLevel=ERROR',
-                '-o', 'PubkeyAuthentication=no',
-                '-o', 'GSSAPIAuthentication=no',
-                '-o', 'PreferredAuthentications=keyboard-interactive,password',
                 '-o', `NumberOfPasswordPrompts=${autoPassword ? 1 : 3}`,
                 '-o', 'ServerAliveInterval=30',
                 `${login.user}@${login.ipAddress}`,

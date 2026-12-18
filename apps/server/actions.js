@@ -10,6 +10,8 @@
 // the user's groups allow (access.deniedTarget). `env(params)`, if there is
 // one, is extra environment the command runs with (SSHPASS, see sshEnv).
 
+const { SSH_AUTH_OPTS } = require('./ssh-options');
+
 class ActionError extends Error {
     constructor(message) {
         super(message);
@@ -69,7 +71,7 @@ ${sshExec(login, remoteCommand, passwordOnStdin)}
 // With sudo, printf is the shell's builtin, so the password isn't on a command
 // line here either; on the other machine sudo -S reads it from stdin.
 function sshExec({ user, ipAddress }, remoteCommand, passwordOnStdin = false) {
-    const ssh = `sshpass -e ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 -o NumberOfPasswordPrompts=1 -o LogLevel=ERROR ${shellQuote(`${user}@${ipAddress}`)} ${shellQuote(remoteCommand)}`;
+    const ssh = `sshpass -e ssh ${SSH_AUTH_OPTS.map(shellQuote).join(' ')} -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10 -o NumberOfPasswordPrompts=1 -o LogLevel=ERROR ${shellQuote(`${user}@${ipAddress}`)} ${shellQuote(remoteCommand)}`;
     return `
 ${passwordOnStdin === 'stream' ? ssh : passwordOnStdin ? `printf '%s\\n' "$SSHPASS" | ${ssh}` : `${ssh} </dev/null`}
 `;

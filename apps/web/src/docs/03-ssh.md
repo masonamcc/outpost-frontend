@@ -41,7 +41,7 @@ sudo apt install openssh-client sshpass
 
 ## How passwords are handled
 
-- Passwords are used to log in and never stored. Live sessions only log in with a password, never with the Carrier host's own SSH keys.
+- Passwords are used to log in and never stored. Carrier only logs in with a password (live sessions, scripts, files, the SSH test and Wake-on-LAN setup alike), never with the Carrier host's own SSH keys.
 - The first time Carrier connects to a machine, it accepts and remembers that machine's host key.
 - When something needs root, such as reading root-only folders, turn on **sudo**. The same password is sent to `sudo`, so the user must be allowed to use it.
 
