@@ -16,8 +16,9 @@ export const SHORTCUTS = [
         allowed: (user) => can(user, 'files')},
     {id: 'wake', label: 'Wake', to: '/servers?view=wake', description: 'Wake-on-LAN',
         allowed: (user) => can(user, 'wake', 'wol')},
-    {id: 'mount', label: 'Mount NAS', to: '/servers?view=mount', description: 'Mount a network share',
-        allowed: (user) => can(user, 'mount')},
+    // Hidden until the Mount NAS tool is ready.
+    // {id: 'mount', label: 'Mount NAS', to: '/servers?view=mount', description: 'Mount a network share',
+    //     allowed: (user) => can(user, 'mount')},
     {id: 'scripts', label: 'Scripts', to: '/scripts', description: 'Run saved scripts',
         allowed: (user) => can(user, 'scripts', 'scriptsEdit')},
     {id: 'access', label: 'Server access', to: '/servers?view=access', description: 'Who can use which servers',

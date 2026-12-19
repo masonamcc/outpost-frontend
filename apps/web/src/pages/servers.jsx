@@ -587,8 +587,9 @@ const VIEWS = [
         hint: 'Browse, upload and move files over SSH'},
     {key: 'wake', label: 'Wake', features: ['wake', 'wol'], icon: 'wake',
         hint: 'Power machines on with Wake-on-LAN'},
-    {key: 'mount', label: 'Mount NAS', features: ['mount'], icon: 'mount',
-        hint: 'Connect a network share to this host'},
+    // Hidden until the Mount NAS tool is ready.
+    // {key: 'mount', label: 'Mount NAS', features: ['mount'], icon: 'mount',
+    //     hint: 'Connect a network share to this host'},
     {key: 'access', label: 'Server access', admin: true, icon: 'access',
         hint: 'Choose which groups can use each server'},
 ]

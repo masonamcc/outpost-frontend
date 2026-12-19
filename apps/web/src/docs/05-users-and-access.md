@@ -23,7 +23,6 @@ Each group has a list of features its members can use, set in the feature × gro
 | Run scripts | Running saved scripts |
 | Write scripts | Writing, saving and deleting scripts |
 | Browse files | Browsing and downloading files on saved servers |
-| Mount NAS | The Mount NAS tool |
 | Install updates | Installing new versions |
 
 ## Good to know

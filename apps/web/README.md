@@ -13,7 +13,6 @@ This folder is the React web app. The backend that runs commands on the host is 
     - Shows which saved devices are online.
     - Sends Wake-on-LAN packets.
     - Logs in to a device over SSH to check whether Wake-on-LAN is turned on, and turns it on (persistently) if not.
-  - **Mount NAS**: checks for the CIFS mount helper.
 - **Servers**: lets you add saved servers, and rename, recategorize, ping and remove them.
   - **SSH** opens a live shell to the server in a new tab of the terminal drawer (xterm.js over a WebSocket at `/api/shell`). The password is only used to log in.
 - **Scripts**:
@@ -49,7 +48,6 @@ The first account created during setup is an admin. Admins can do the following 
 | Run scripts | Running saved scripts |
 | Write scripts | Writing, saving and deleting scripts, and running unsaved ones |
 | Browse files | Browsing, viewing and downloading files on saved servers |
-| Mount NAS | The Mount NAS tool |
 | Install updates | Installing new versions |
 
 How access works:

@@ -24,7 +24,8 @@ export function hasAllServers(user) {
 }
 
 // Features behind the Servers page's tiles; any one of them shows the page.
-const SERVER_FEATURES = ['servers', 'ssh', 'files', 'wake', 'wol', 'mount']
+// 'mount' is left out while the Mount NAS tool is hidden.
+const SERVER_FEATURES = ['servers', 'ssh', 'files', 'wake', 'wol']
 
 export function canSeeServers(user) {
     return can(user, ...SERVER_FEATURES)
