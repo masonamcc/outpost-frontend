@@ -83,6 +83,9 @@
         radial-gradient(48rem 28rem at 92% -18%, var(--aurora-b), transparent 65%),
         var(--bg);
     background-attachment: fixed;
+    /* Its own stacking context, so the glow and dot grid (z-index -1) paint
+       above this background instead of behind it. */
+    isolation: isolate;
     letter-spacing: -0.006em;
     font-feature-settings: 'ss01', 'cv11';
 }
@@ -95,6 +98,23 @@
     background: radial-gradient(var(--dot-grid) 1px, transparent 1px) 0 0 / 22px 22px;
     mask-image: linear-gradient(to bottom, #000, transparent 45%);
     pointer-events: none;
+}
+
+/* A soft accent glow in the middle of the page that slowly breathes. */
+:root[data-theme^='studio'] body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    /* Sized to its box and centred in it: the window, or the panel beside the sidebar. */
+    background: radial-gradient(60% 60% at 50% 50%, rgba(var(--accent-rgb), 0.16), transparent 70%);
+    pointer-events: none;
+    animation: breathe 9s ease-in-out infinite;
+}
+
+@keyframes breathe {
+    0%, 100% { opacity: 0.35; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.08); }
 }
 
 :root[data-theme^='studio'] ::selection {
@@ -411,6 +431,11 @@
         display: grid;
         grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
         height: 100vh;
+    }
+
+    /* Centre the breathing glow in the panel beside the sidebar. */
+    :root[data-theme^='studio'] body:has(.app-shell .workspace)::after {
+        left: var(--sidebar-width);
     }
 
     :root[data-theme^='studio'] .navbar {
@@ -957,7 +982,8 @@
 
 @media (prefers-reduced-motion: reduce) {
     :root[data-theme^='studio'] .status-badge.online::before,
-    :root[data-theme^='studio'] :is(.server-dot.success-indicator, .modal-content) {
+    :root[data-theme^='studio'] :is(.server-dot.success-indicator, .modal-content),
+    :root[data-theme^='studio'] body::after {
         animation: none;
     }
 
