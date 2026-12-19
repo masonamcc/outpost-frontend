@@ -6,8 +6,6 @@ import {executeOnTerminal} from "../scripts/server-scripts.js";
 import {can, hasAllServers} from "../scripts/access.js";
 import {save} from "../scripts/database-scripts.js";
 import {processDiscoverResult} from "../scripts/processors/discoverProcessor.js";
-import HelpScreen from "./help-screen.jsx";
-import {docs} from "../docs/index.js";
 import {useNavigate} from "react-router";
 import {listScripts} from "../scripts/saved-scripts.js";
 import {SHORTCUTS, loadTiles, resetTiles, saveTiles, shortcut} from "../scripts/home-shortcuts.js";
@@ -477,8 +475,6 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
             case 'scripts':
                 return {readout: scriptCount,
                     hint: scriptCount === null ? 'Saved scripts' : scriptCount ? plural(scriptCount, 'saved script') : 'Write your first'}
-            case 'help':
-                return {readout: docs.length, hint: 'Setup guides'}
             default:
                 return {hint: shortcut(id).description}
         }
@@ -488,7 +484,6 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
         const item = shortcut(id)
         if (item.to) navigate(item.to)
         else if (item.screen === 'discover') beginDiscover()
-        else if (item.screen === 'help') beginHelp()
     }
 
     // Screen names, e.g. ['home', 'discover']. The last one is the current screen.
@@ -520,11 +515,6 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
         setScreen('discover')
         updateBreadcrumb('discover')
         if (!scanning) runDiscover()
-    }
-
-    const beginHelp = function () {
-        setScreen('help')
-        updateBreadcrumb('help')
     }
 
     const updateBreadcrumb = function(crumbName) {
@@ -636,8 +626,6 @@ function Home({user, components, setComponents, handleTerminalOutput}) {
                         canAdd={hasAllServers(user) && can(user, 'servers')}
                     />
                 }
-
-                {screen === 'help' && <HelpScreen/>}
 
             </section>
         </div>

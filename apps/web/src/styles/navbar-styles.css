@@ -113,9 +113,19 @@
         flex: 1;
     }
 
+    /* Scrolls sideways on its own when the links don't fit, instead of
+       widening the whole page. */
     .navbar-links {
         order: 3;
         flex-basis: 100%;
+        min-width: 0;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .navbar-links .nav-link {
+        flex-shrink: 0;
+        white-space: nowrap;
     }
 
     .navbar-actions {

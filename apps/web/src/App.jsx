@@ -10,11 +10,13 @@ import Settings from "./pages/settings.jsx";
 import {GroupsPage, UsersPage} from "./pages/user-admin.jsx";
 import Servers from "./pages/servers.jsx";
 import Scripts from "./pages/scripts.jsx";
+import Help from "./pages/help.jsx";
+import OnboardingTour from "./constants/onboarding-tour.jsx";
 import Navbar from "./constants/navbar.jsx";
 import HostRail from "./constants/host-rail.jsx";
 import {executeOnTerminal} from "./scripts/server-scripts.js";
 import Login from "./pages/login.jsx";
-import {getCurrentUser, signOut, SIGNED_OUT_EVENT} from "./scripts/api.js";
+import {getCurrentUser, markOnboarded, signOut, SIGNED_OUT_EVENT} from "./scripts/api.js";
 import {load} from "./scripts/database-scripts.js";
 import {can, canSeeServers} from "./scripts/access.js";
 // xterm.js is only downloaded once an SSH session is opened.
@@ -125,6 +127,19 @@ function Dashboard({user, refreshUser}) {
     return id
   }
   const [components, setComponents] = useState([])
+
+  // The walkthrough: shown once, the first time an account signs in (the
+  // backend remembers it was seen), and again from the Help page.
+  // Only an explicit false starts it, so an older backend never shows it on its own.
+  const [touring, setTouring] = useState(user.onboarded === false)
+  const onboardedRef = useRef(user.onboarded)
+
+  function closeTour() {
+    setTouring(false)
+    if (onboardedRef.current) return
+    onboardedRef.current = true
+    markOnboarded().catch(err => console.error('Could not save that the tour was seen:', err))
+  }
 
   // The terminal slides out over the page from the right. Open/closed is
   // remembered in this browser; the tab shows a dot for output that arrived
@@ -245,7 +260,7 @@ function Dashboard({user, refreshUser}) {
       if (e.key === '`' && e.ctrlKey) {
         e.preventDefault()
         toggleTerminal()
-      } else if (e.key === 'Escape' && terminalOpen && !document.querySelector('.modal')
+      } else if (e.key === 'Escape' && terminalOpen && !document.querySelector('.modal, .tour')
           && !e.target.closest?.('.ssh-session')) { // Esc belongs to the SSH session (vim, less…)
         toggleTerminal(false)
       }
@@ -271,6 +286,7 @@ function Dashboard({user, refreshUser}) {
             <Route path="/users" element={user.isAdmin ? <UsersPage user={user} refreshUser={refreshUser}/> : <NoAccess/>} />
             <Route path="/groups" element={user.isAdmin ? <GroupsPage refreshUser={refreshUser}/> : <NoAccess/>} />
             <Route path="/settings" element={<Settings user={user} onSignOut={signOut}/>} />
+            <Route path="/help" element={<Help onStartTour={() => setTouring(true)}/>} />
             <Route path="/servers" element={canSeeServers(user) ? <Servers hostIp={hostIp} refreshUser={refreshUser} {...shared}/> : <NoAccess/>} />
             <Route path="/scripts" element={can(user, 'scripts', 'scriptsEdit') ? <Scripts {...shared}/> : <NoAccess/>} />
             {/* Files moved into Servers as the File explorer view. */}
@@ -330,6 +346,8 @@ function Dashboard({user, refreshUser}) {
           </Suspense>}
         </aside>
       </div>
+
+      {touring && <OnboardingTour user={user} onClose={closeTour}/>}
     </div>
   )
 }

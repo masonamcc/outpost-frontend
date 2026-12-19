@@ -28,6 +28,8 @@ This folder is the React web app. The backend that runs commands on the host is 
 - **Settings**: shows your account details. Admins also manage users and groups here (see below).
 - **Updates**: when a new version is published, an update button appears in the navbar. Clicking it pulls and restarts both containers.
 - **Terminal panel**: shows the raw output of everything Carrier runs, with a tab for each open SSH session.
+- **Tour**: the first time an account signs in, a short walkthrough points out each part of the app. The backend remembers that it was seen (`onboardedAt` on the account), so it's shown once, not once per browser.
+- **Help** (in the menu): take the tour again, and read the setup guides in `src/docs`.
 
 ## Users, groups and access
 

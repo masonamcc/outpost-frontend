@@ -33,6 +33,13 @@ export async function signOutEverywhere() {
     signOut()
 }
 
+// Records that this account has seen the first-sign-in tour, so it isn't
+// shown again (on any device).
+export async function markOnboarded() {
+    const response = await apiFetch('/auth/onboarded', {method: 'POST'})
+    if (!response.ok) throw new Error(await errorMessage(response))
+}
+
 // fetch() against the backend with the session token attached.
 export async function apiFetch(path, options = {}) {
     const headers = {...options.headers}

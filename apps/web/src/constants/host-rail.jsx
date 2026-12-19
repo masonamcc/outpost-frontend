@@ -11,6 +11,7 @@ const PAGES = {
     '/users': {eyebrow: 'Administration', title: 'Users'},
     '/groups': {eyebrow: 'Administration', title: 'Groups'},
     '/settings': {eyebrow: 'Preferences', title: 'Settings'},
+    '/help': {eyebrow: 'Guides', title: 'Help'},
 }
 
 // Values come from shell output as strings; anything non-numeric becomes null.

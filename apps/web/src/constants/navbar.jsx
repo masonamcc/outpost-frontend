@@ -23,6 +23,7 @@ const LINKS = [
     {to: '/users', label: 'Users', icon: 'users', show: isAdmin},
     {to: '/groups', label: 'Groups', icon: 'groups', show: isAdmin},
     {to: '/settings', label: 'Settings', icon: 'settings'},
+    {to: '/help', label: 'Help', icon: 'help'},
 ]
 
 const HM = {hour: '2-digit', minute: '2-digit'}
@@ -136,6 +137,7 @@ function Navbar({user, onSignOut, onRefresh, refreshing}) {
                             key={link.to}
                             to={link.to}
                             end={link.end}
+                            data-tour={link.to}
                             className={({isActive}) => 'nav-link' + (isActive ? ' active' : '')}
                         >
                             <TileIcon name={link.icon} className={'nav-link-icon'}/>

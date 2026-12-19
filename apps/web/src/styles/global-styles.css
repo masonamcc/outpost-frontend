@@ -1881,6 +1881,114 @@ button.active-tab {
     box-shadow: var(--shadow);
 }
 
+/* ---------- Onboarding tour (constants/onboarding-tour.jsx) ---------- */
+
+/* Covers the page so it can't be clicked during the tour. */
+.tour {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+}
+
+.tour.is-centred {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+}
+
+.tour-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(5, 6, 5, 0.72);
+    animation: fade-in .2s ease-out both;
+}
+
+/* A hole in the dimmed page around the element being explained. */
+.tour-ring {
+    position: fixed;
+    border: 2px solid var(--accent);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 0 0 9999px rgba(5, 6, 5, 0.72), 0 0 24px rgba(var(--accent-rgb), 0.45);
+    pointer-events: none;
+    transition: top .25s ease, left .25s ease, width .25s ease, height .25s ease;
+}
+
+.tour-card {
+    position: fixed;
+    width: min(340px, 100%);
+    padding: 1.25rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+
+.tour.is-centred .tour-card {
+    position: relative;
+}
+
+.tour-card h3 {
+    margin: 0.25rem 0 0.5rem;
+}
+
+.tour-card p:not(.eyebrow) {
+    margin: 0;
+    color: var(--text);
+    line-height: 1.5;
+}
+
+.tour-dots {
+    display: flex;
+    gap: 0.35rem;
+    margin: 1rem 0;
+}
+
+.tour-dots span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--border-strong);
+    transition: width .2s ease, background .2s ease;
+}
+
+.tour-dots span.is-active {
+    width: 18px;
+    border-radius: 3px;
+    background: var(--accent);
+}
+
+.tour-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.tour-spacer {
+    flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tour-ring,
+    .tour-dots span {
+        transition: none;
+    }
+}
+
+/* ---------- Help page: the tour button above the guides ---------- */
+
+.help-tour {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.help-tour p {
+    margin: 0.25rem 0 0;
+}
+
 /* ---------- Animation ---------- */
 
 .fade-in {

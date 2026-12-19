@@ -2,6 +2,7 @@ import {can, canSeeServers} from "./access.js";
 
 // Everything that can be pinned to Home as a tile. Each shortcut either opens
 // a page (`to`) or a screen inside Home (`screen`); 'quick' is the QUICK tile.
+// Help is in the menu now, not a tile.
 // `allowed(user)` hides shortcuts the user's groups don't include.
 export const SHORTCUTS = [
     {id: 'quick', label: 'Quick', description: 'Quick actions',
@@ -25,11 +26,9 @@ export const SHORTCUTS = [
         allowed: (user) => !!user?.isAdmin},
     {id: 'settings', label: 'Settings', to: '/settings', description: 'Account and appearance',
         allowed: () => true},
-    {id: 'help', label: 'Help', screen: 'help', description: 'Setup guides',
-        allowed: () => true},
 ]
 
-export const DEFAULT_TILES = ['discover', 'quick', 'servers', 'wake', 'scripts', 'help']
+export const DEFAULT_TILES = ['discover', 'quick', 'servers', 'wake', 'scripts']
 
 const byId = Object.fromEntries(SHORTCUTS.map(s => [s.id, s]))
 export const shortcut = (id) => byId[id]
